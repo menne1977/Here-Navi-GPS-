@@ -74,54 +74,6 @@ public class AppCtlPlugin extends Plugin {
         }
     }
 
-    // ---------- Bedienungshilfe: andere Apps bedienen und beenden ----------
-    @PluginMethod
-    public void accessEnabled(PluginCall call) {
-        JSObject o = new JSObject();
-        o.put("enabled", TachoAccessService.inst != null);
-        call.resolve(o);
-    }
-
-    @PluginMethod
-    public void openAccessSettings(PluginCall call) {
-        startNew(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void ui(PluginCall call) {
-        final TachoAccessService s = TachoAccessService.inst;
-        if (s == null) { call.reject("Bedienungshilfe ist aus"); return; }
-        String a = call.getString("action", "");
-        String t = call.getString("text", "");
-        boolean ok;
-        switch (a) {
-            case "back": case "home": case "recents": case "notifications": case "split": ok = s.global(a); break;
-            case "click": ok = s.clickText(t, false); break;
-            case "scroll_down": ok = s.scroll(true); break;
-            case "scroll_up": ok = s.scroll(false); break;
-            case "type": ok = s.type(t); break;
-            case "closeapp": {
-                String name = call.getString("name", "");
-                PackageManager pm = getContext().getPackageManager();
-                String pkg;
-                if (name.isEmpty()) pkg = TachoAccessService.fgPkg;
-                else { ResolveInfo ri = findApp(name); pkg = ri == null ? "" : ri.activityInfo.packageName; }
-                if (pkg == null || pkg.isEmpty()) { call.reject("keine passende App"); return; }
-                String label = pkg;
-                try { label = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))); } catch (Exception ignored) { }
-                final String lb = label;
-                s.forceStop(pkg, (done, msg) -> {
-                    if (done) { JSObject o = new JSObject(); o.put("label", lb); call.resolve(o); }
-                    else call.reject(msg);
-                });
-                return;
-            }
-            default: call.reject("Unbekannte Aktion"); return;
-        }
-        if (ok) call.resolve(); else call.reject("nicht gefunden");
-    }
-
     @PluginMethod
     public void adjacent(PluginCall call) {
         String pk = call.getString("pkg", "com.here.app.maps");

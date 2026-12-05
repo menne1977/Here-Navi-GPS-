@@ -67,17 +67,6 @@
     // --- Hilfe ---
     if (/^(hilfe|befehle|was kann ich sagen|was kannst du)/.test(s)) return { act: 'help' };
 
-    // --- Telefon ---
-    const digits = (t) => { const w = { null: 0, eins: 1, ein: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, plus: '+' }; const o = t.split(' ').map((q) => (w[q] != null ? w[q] : q)).join('').replace(/[^0-9+]/g, ''); return o.length >= 3 ? o : null; };
-    if (/^(auflegen|leg auf|lege auf|anruf beenden|gespräch beenden|telefonat beenden|beende (den )?anruf)$/.test(s)) return { act: 'phone', a: 'hangup' };
-    if (/^(anruf )?(annehmen|abnehmen|rangehen|ran gehen|drangehen)$/.test(s)) return { act: 'phone', a: 'answer' };
-    if (/^(wer hat (mich )?angerufen|letzter anruf|letzte anrufe|verpasste anrufe?)$/.test(s)) return { act: 'phone', a: 'recent' };
-    if (/^(zurückrufen|rückruf|ruf zurück|rufe zurück)$/.test(s)) return { act: 'phone', a: 'callback' };
-    if ((m = s.match(/^(?:die |den |nummer |kontakt )?(erste|ersten|zweite|zweiten|dritte|dritten|vierte|vierten|eins|zwei|drei|vier|1|2|3|4)$/))) return { act: 'phone', a: 'pick', i: { erste: 0, ersten: 0, eins: 0, 1: 0, zweite: 1, zweiten: 1, zwei: 1, 2: 1, dritte: 2, dritten: 2, drei: 2, 3: 2, vierte: 3, vierten: 3, vier: 3, 4: 3 }[m[1]] };
-    if ((m = s.match(/^(?:wähle|wählen|anrufen|ruf|rufe)\s+(?:die\s+)?(?:nummer\s+)?([0-9+ ]+|(?:(?:null|eins|ein|zwei|zwo|drei|vier|fünf|sechs|sieben|acht|neun|plus)\s*)+)(?:\s+an)?$/)) && digits(m[1])) return { act: 'phone', a: 'dial', number: digits(m[1]) };
-    if ((m = s.match(/^(?:wie (?:ist|lautet) )?(?:die )?(?:telefon)?nummer (?:von|vom|von der) (.+)$/)) || (m = s.match(/^(.+?)s? (?:telefon)?nummer$/))) return { act: 'phone', a: 'number', name: m[1] };
-    if ((m = s.match(/^(?:ruf|rufe)\s+(?:bei\s+)?(.+?)\s+an$/)) || (m = s.match(/^(?:anrufen|telefonieren mit|telefoniere mit|anruf an|wähle)\s+(.+)$/)) || (m = s.match(/^(.+?)\s+anrufen$/))) return { act: 'phone', a: 'call', name: m[1].replace(/^(den |die |der |meine |meinen |mein )/, '') };
-
     // --- Unterwegs: Tankstellen, Stau ---
     if (/(tankstelle|tanken|sprit)/.test(s) && !/(tank(füllung)?\s*(anzeigen|ausblenden)|verstecke|blende)/.test(s)) return { act: 'places', tab: 'fuel' };
     if (/\b(stau|staus|verkehr|autobahn ?meldung\w*|verkehrsmeldung\w*)\b/.test(s) && !/(verstecke|ausblenden|entferne|blende)/.test(s)) return { act: 'places', tab: 'jam' };
@@ -91,14 +80,7 @@
 
     // --- Andere Apps steuern ---
     if (/^(zurück zum tacho|tacho (zeigen|nach vorne|vorne)|zeige (den )?tacho|zurück zur app)$/.test(s)) return { act: 'sys', a: 'front' };
-    if (/^(zurück|geh zurück|gehe zurück)$/.test(s)) return { act: 'sys', a: 'back' };
     if (/^(startbildschirm|home|nach hause|home ?screen|zum startbildschirm)$/.test(s)) return { act: 'sys', a: 'home' };
-    if (/^(app ?übersicht|letzte apps|zuletzt benutzt)$/.test(s)) return { act: 'sys', a: 'recents' };
-    if (/^(benachrichtigungen|mitteilungen)( öffnen| zeigen)?$/.test(s)) return { act: 'sys', a: 'notifications' };
-    if (/(scroll\w*|blättere|wische)\s*(nach )?(unten|runter|weiter)/.test(s)) return { act: 'scroll', down: true };
-    if (/(scroll\w*|blättere|wische)\s*(nach )?(oben|hoch)/.test(s)) return { act: 'scroll', down: false };
-    if ((m = s.match(/^(tippe|klicke|klick|drücke|drück|wähle|auswählen)\s*(auf|den|die|das)?\s*(.+)$/)) && !/zeige|ausblenden/.test(s)) return { act: 'click', text: m[3] };
-    if ((m = s.match(/^(schreibe|schreib|tippe ein|diktiere|gib ein)\s+(.+)$/))) return { act: 'type', text: m[2] };
     if (/^(musik |medien )?(pause|pausieren|anhalten|stopp)( musik)?$/.test(s)) return { act: 'media', key: 'pause' };
     if (/^(musik |medien )?(weiter|fortsetzen|abspielen|play|spiele|starte musik|musik an)$/.test(s)) return { act: 'media', key: 'play' };
     if (/(nächster|nächstes|nächsten) (titel|song|lied)|überspringen|skip/.test(s)) return { act: 'media', key: 'next' };
@@ -106,8 +88,6 @@
     if (/(musik|medien).*(lauter|leiser)|^(lauter|leiser)$/.test(s)) return { act: 'sysvol', up: /lauter/.test(s) };
     if (/(split|geteilt|teilen|teile)/.test(s) && /(beend|aus|schließ|nicht mehr|zurück)/.test(s)) return { act: 'split', off: true };
     if ((m = s.match(/(split\w*|geteilter? bildschirm|bildschirm teilen|teile (den )?bildschirm)(?: mit| und| für)?\s*(.*)$/))) return { act: 'split', name: (m[3] || '').replace(/^(der |die |dem |den |das |einer |mit )+/, '').trim() };
-    if (/^(schließe|schließen|beende|beenden|kill)\s*(die |diese )?(aktuelle )?app$|^app (schließen|beenden)$/.test(s)) return { act: 'closeapp', name: '' };
-    if ((m = s.match(/^(schließe|schließen|beende|beenden)\s+(die |den |das )?(.+)$/)) && !/(einstellung|menü|optionen|tacho)/.test(m[3])) return { act: 'closeapp', name: m[3].replace(/ app$/, '') };
     if ((m = s.match(/^(öffne|öffnen|starte|starten|start|mach|mache|gehe zu|geh zu|zeige)\s+(die |den |das |mir )*(.+?)( auf)?$/)) && !/(einstellung|menü|optionen|tankstelle|stau|höhe|kompass|tempo|alle|nur|trip|tour|wetter|uhr|beschleunigung|g-kraft|fahrzeit|durchschnitt|steigung|drehzahl|satelliten|gesamt|tages|höchst|spielraum|wind|genauigkeit|kühl|öl|gas|last|spannung|tank|verbrauch|obd)/.test(m[3])) {
       if (/^(navi|navigation|karte|karten|maps|google maps)$/.test(m[3])) return { act: 'openapp', name: '', navi: true };
       return { act: 'openapp', name: m[3] };
@@ -151,7 +131,6 @@
       ['replies', /sprachantwort|antworten/], ['wake', /aktivierungswort|immer zuhören|dauerhaft zuhören|dauerlauschen|mikrofon dauerhaft/],
       ['awake', /bildschirm (anlassen|anlass|an lassen|anbleiben)|display anlassen|nicht ausschalten/],
       ['online', /\bonline\b|internet/], ['preview', /vorschau|nächstes limit|limit voraus/], ['decimals', /nachkomma/],
-      ['appCtl', /andere apps|apps bedienen|appsteuerung|app steuerung|apps steuern/], ['wxOn', /wetter online|wetterdaten/], ['satOn', /satelliten abfragen|satellitenanzeige/], ['bt', /bluetooth/]
     ];
     for (const [k, re] of sw) if (re.test(s) && on(s) !== null) return { act: 'toggle', key: k, on: on(s) };
 
@@ -210,13 +189,13 @@
   }
 
   const HELP = [
-    'Wie schnell darf ich fahren?', 'Wie schnell fahre ich?', 'Zeige Höhe', 'Höhe über NAP', 'Ruf Peter an', 'Wähle 0171 1234567', 'Auflegen', 'Annehmen', 'Nummer von Peter', 'Wer hat angerufen', 'Höhe über Normalnull', 'Höhe Ellipsoid', 'Verstecke Beschleunigung', 'Nur Tempo', 'Alle Werte',
+    'Wie schnell darf ich fahren?', 'Wie schnell fahre ich?', 'Zeige Höhe', 'Höhe über NAP', 'Höhe über Normalnull', 'Höhe Ellipsoid', 'Verstecke Beschleunigung', 'Nur Tempo', 'Alle Werte',
     'Thema Nacht / Tag / Neon / Rot', 'Akzentfarbe Orange', 'Querformat / Hochformat / Automatisch drehen',
     'Spalten drei', 'Schrift größer', 'Kacheln kleiner', 'Fahrzeug Motorrad / Auto / Gespann / Lkw',
     'Toleranz fünf', 'Warnton an / aus', 'Limit ansagen an / aus', 'Meilen / Kilometer pro Stunde',
     'Tageskilometer zurücksetzen', 'Höchstgeschwindigkeit zurücksetzen', 'Aktivierungswort ändern auf Cockpit',
     'Sprachantworten aus', 'Lautstärke 60', 'Online aus', 'Einstellungen',
-    'Öffne Spotify', 'Schließe YouTube', 'Zurück', 'Startbildschirm', 'Scrolle nach unten', 'Tippe auf Suche', 'Schreibe Hallo', 'Musik Pause', 'Nächster Titel', 'Lauter',
+    'Öffne Spotify', 'Startbildschirm', 'Musik Pause', 'Nächster Titel', 'Lauter',
     'Navigiere nach Köln Hauptbahnhof', 'Öffne HERE WeGo', 'Tankstellen', 'Stau', 'Split mit Navigation', 'Split beenden', 'Gesamtkilometer auf 12345'
   ];
 

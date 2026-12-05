@@ -3,7 +3,7 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const CAP = window.Capacitor && window.Capacitor.Plugins || {};
-  const Voice = CAP.Voice, Gnss = CAP.Gnss, AppCtl = CAP.AppCtl, Phone = CAP.Phone, DFiles = CAP.DesignFiles;
+  const Voice = CAP.Voice, Gnss = CAP.Gnss, AppCtl = CAP.AppCtl, DFiles = CAP.DesignFiles;
   const L = window.Limit, Cmd = window.Cmd, Design = window.Design, Creator = window.Creator, Places = window.Places;
 
   // ---------- Kacheln ----------
@@ -25,7 +25,7 @@
     theme: 'nacht', accent: '#3ddc97', layout: 'auto', colsP: 2, colsL: 2, hero: 1, tsize: 1,
     unit: 'kmh', decimals: false, tol: 3, beep: true, warnSpeak: false, announce: false, preview: true,
     replies: true, vol: 80, wake: false, wakeWord: 'tacho', awake: true, online: true, wxOn: true, satOn: true, bt: false,
-    ver: 2, splitApp: { label: '', pkg: '' }, appCtl: false, fuelKm: 10, dLand: '', dPort: '', dSplit: '', scr: {},
+    ver: 2, splitApp: { label: '', pkg: '' }, fuelKm: 10, dLand: '', dPort: '', dSplit: '', scr: {},
     veh: 'auto', tcyc: {}, tix: {}, altRef: 'nn', napOff: 0, tiles: DEFTILES.slice(),
     day: { d: '', dist: 0, mt: 0, max: 0, altMin: null, altMax: null }, trip: { dist: 0, mt: 0, max: 0 }, total: 0, country: 'DE', countryT: 0, lp: null
   };
@@ -651,68 +651,17 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let appsCache = null;
   async function appList() { if (!appsCache) appsCache = ((await AppCtl.apps()).list || []).sort((a, b) => a.l.localeCompare(b.l, 'de')); return appsCache; }
-  async function needAcc() {
-    if (!AppCtl) throw new Error('Das geht nur in der APK');
-    const r = await AppCtl.accessEnabled();
-    if (!r.enabled) throw new Error('Die Bedienungshilfe ist aus. Schalte unter Einstellungen, Apps „Tacho“ in den Android-Bedienungshilfen ein.');
-  }
-  const UI = (x) => needAcc().then(() => AppCtl.ui(x));
   async function doSplit(a) {
     if (!AppCtl) return 'Das geht nur in der APK.';
-    if (a.off) { try { await UI({ action: 'split' }); return 'Geteilter Bildschirm beendet.'; } catch (e) { return errMsg(e); } }
+    if (a.off) return 'Beende den geteilten Bildschirm über die App-Übersicht.';
     let pkg = S.splitApp.pkg || Here.PKG, label = S.splitApp.label || 'HERE WeGo';
     if (a.name) {
       if (/navi|karte|maps/.test(a.name)) { pkg = Here.PKG; label = 'HERE WeGo'; }
       else { const q = a.name.toLowerCase(), l = (await appList()).find((x) => x.l.toLowerCase().includes(q)); if (!l) return 'Ich finde keine App namens ' + a.name + '.'; pkg = l.p; label = l.l; }
     }
     if (!pkg) { openSheet('apps'); return 'Wähle zuerst die App für den geteilten Bildschirm.'; }
-    let acc = false; try { acc = (await AppCtl.accessEnabled()).enabled; } catch (e) { /* egal */ }
-    if (acc) { await AppCtl.ui({ action: 'split' }).catch(() => {}); await sleep(1000); }
     try { await AppCtl.adjacent({ pkg }); } catch (e) { return 'Die App ist nicht startbar: ' + errMsg(e); }
-    return acc ? 'Geteilter Bildschirm mit ' + label + '.' : label + ' wird daneben geöffnet. Falls nichts passiert, schalte die Bedienungshilfe ein oder teile den Bildschirm über die App-Übersicht.';
-  }
-  // ---------- Telefon ----------
-  let pickList = null;
-  const spellNum = (n) => String(n).replace(/[^0-9+]/g, '').split('').join(' ').replace(/\+/g, 'plus');
-  async function phoneAct(a) {
-    if (!Phone) return 'Telefonieren geht nur in der APK.';
-    const perm = await Phone.ensure().catch(() => ({ ok: false }));
-    const dial = async (name, num) => { const r = await Phone.dial({ number: num }); return r.direct ? 'Ich rufe ' + name + ' an.' : 'Wähltastatur mit ' + name + ' geöffnet. Bitte grün drücken.'; };
-    switch (a.a) {
-      case 'hangup':
-        try { await Phone.hangup(); return ''; } catch (e) { if (AppCtl && S.appCtl) { await AppCtl.ui({ action: 'click', text: 'Auflegen' }).catch(() => AppCtl.ui({ action: 'click', text: 'Beenden' })); return ''; } return 'Auflegen ist nicht erlaubt. Bitte die Telefon-Erlaubnis geben.'; }
-      case 'answer':
-        try { await Phone.answer(); return ''; } catch (e) { return 'Annehmen ist nicht erlaubt. Bitte die Telefon-Erlaubnis geben.'; }
-      case 'dial': return dial(spellNum(a.number), a.number);
-      case 'pick': {
-        if (!pickList || !pickList.list[a.i]) return 'Es gibt keine Auswahl.';
-        const c = pickList.list[a.i], mode = pickList.mode; pickList = null;
-        return mode === 'number' ? c.name + ': ' + spellNum(c.number) : dial(c.name, c.number);
-      }
-      case 'recent': case 'callback': {
-        const r = await Phone.recent().catch(() => null);
-        const l = r && r.list || []; if (!l.length) return 'Ich kann die Anrufliste nicht lesen.';
-        const c = l.find((x) => x.type === 3 || x.type === 1) || l[0];
-        const who = c.name || spellNum(c.number);
-        if (a.a === 'callback') return dial(who, c.number);
-        return (c.type === 3 ? 'Verpasster Anruf von ' : 'Zuletzt ') + who + ', um ' + new Date(c.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '. Sage „zurückrufen“.';
-      }
-      case 'call': case 'number': {
-        if (!perm.ok) return 'Bitte erlaube der App Kontakte und Telefon, dann noch einmal sagen.';
-        const r = await Phone.find({ name: a.name }).catch((e) => { throw new Error(errMsg(e)); });
-        const l = (r.list || []);
-        if (!l.length) return 'Ich finde ' + a.name + ' nicht in deinen Kontakten.';
-        const top = l.filter((c) => c.score >= l[0].score - 2);
-        const uniq = [...new Map(top.map((c) => [c.name, c])).values()];
-        if (uniq.length > 1 || (top.length > 1 && new Set(top.map((c) => c.number.replace(/\D/g, ''))).size > 1)) {
-          pickList = { mode: a.a, list: top.slice(0, 4) };
-          return 'Welche? ' + pickList.list.map((c, i) => (i + 1) + ': ' + c.name + (c.type ? ' ' + c.type : '')).join(', ') + '. Sage die Nummer, zum Beispiel „die erste“.';
-        }
-        const c = l[0];
-        return a.a === 'number' ? c.name + ' hat die Nummer ' + spellNum(c.number) + '.' : dial(c.name, c.number);
-      }
-    }
-    return '';
+    return label + ' wird daneben geöffnet. Falls nichts passiert, teile den Bildschirm über die App-Übersicht.';
   }
   function appAct(a) {
     if (!AppCtl && a.act !== 'navto' && a.act !== 'navshow') return Promise.resolve('Das geht nur in der APK.');
@@ -720,11 +669,7 @@
     switch (a.act) {
       case 'openapp': return a.navi ? openHere().then((o2) => (o2 ? 'Ich öffne HERE WeGo.' : ''))
         : AppCtl.launch({ name: a.name }).then((r) => 'Ich öffne ' + r.label + '.').catch(bad('Ich finde keine App namens ' + a.name + '.'));
-      case 'sys': if (a.a === 'front') return AppCtl.front().then(ok('Zurück zum Tacho.')); if (a.a === 'home') return AppCtl.home().then(ok('Startbildschirm.')); return UI({ action: a.a }).then(ok('Okay.')).catch(bad());
-      case 'scroll': return UI({ action: a.down ? 'scroll_down' : 'scroll_up' }).then(ok('Gescrollt.')).catch(bad('Hier lässt sich nichts scrollen.'));
-      case 'click': return UI({ action: 'click', text: a.text }).then(ok('Getippt auf ' + a.text + '.')).catch((e) => (/Bedienungshilfe/.test(errMsg(e)) ? errMsg(e) : 'Ich finde „' + a.text + '“ nicht auf dem Bildschirm.'));
-      case 'type': return UI({ action: 'type', text: a.text }).then(ok('Geschrieben.')).catch((e) => (/Bedienungshilfe/.test(errMsg(e)) ? errMsg(e) : 'Kein Textfeld aktiv.'));
-      case 'closeapp': return UI({ action: 'closeapp', name: a.name }).then((r) => ((r && r.label) || 'App') + ' beendet.').catch(bad());
+      case 'sys': if (a.a === 'front') return AppCtl.front().then(ok('Zurück zum Tacho.')); return AppCtl.home().then(ok('Startbildschirm.'));
       case 'media': return AppCtl.media({ key: a.key }).then(ok({ pause: 'Pause.', play: 'Weiter.', next: 'Nächster Titel.', prev: 'Vorheriger Titel.' }[a.key]));
       case 'sysvol': return AppCtl.volume({ dir: a.up ? 'up' : 'down' }).then(ok(a.up ? 'Lauter.' : 'Leiser.'));
       case 'split': return doSplit(a);
@@ -850,7 +795,6 @@
         if (a.key === 'online' && a.on) { engine.lastTry = 0; fetchStuff(); }
         if (a.key === 'satOn') startSats();
         if (a.key === 'bt' && AppCtl) AppCtl.bt({ on: a.on }).catch(() => {});
-        if (a.key === 'appCtl' && a.on && AppCtl) AppCtl.accessEnabled().then((r) => { if (!r.enabled) { AppCtl.openAccessSettings(); toast('Schalte hier „Tacho“ ein. Auf neueren Androiden vorher in den App-Infos „Eingeschränkte Einstellungen zulassen“ wählen.', 9000); } }).catch(() => {});
         if (a.key === 'decimals') heroTarget = R.speed * fu();
         break;
       }
@@ -865,9 +809,7 @@
       case 'settings': if (a.open) openSheet(); else closeSheet(); msg = a.open ? 'Einstellungen.' : 'Geschlossen.'; break;
       case 'places': Places.show(a.tab, placesApi); msg = a.tab === 'fuel' ? 'Tankstellen in der Nähe. Antippen startet die Navigation.' : 'Autobahn-Meldungen.'; break;
       case 'settotal': S.total = a.n; msg = 'Gesamtkilometer ' + a.n + '.'; break;
-      case 'phone': phoneAct(a).then((t) => { if (t) say(t); }).catch((e) => say(errMsg(e))); break;
-      case 'openapp': case 'closeapp': case 'sys': case 'scroll': case 'click': case 'type': case 'media': case 'sysvol': case 'split': case 'navto': case 'navshow':
-        if (!['sys', 'media', 'sysvol', 'openapp'].includes(a.act) && !/^nav/.test(a.act) && !S.appCtl && a.act !== 'split') { msg = 'Schalte zuerst unter Einstellungen, Apps „Andere Apps per Sprache bedienen“ ein.'; break; }
+      case 'openapp': case 'sys': case 'media': case 'sysvol': case 'split': case 'navto': case 'navshow':
         appAct(a).then((t) => { if (t) say(t); }).catch((e) => say(errMsg(e)));
         break;
       default: return;
@@ -948,13 +890,10 @@
       ${designList.map((d) => `<div class="tl"><label>${Design.esc(d.name)}</label><button class="mv" style="width:auto;padding:0 8px" data-do="dedit" data-n="${Design.esc(d.name)}">Bearbeiten</button><button class="mv" style="width:auto;padding:0 8px" data-do="dexp" data-n="${Design.esc(d.name)}">Export</button><button class="mv" data-do="ddel" data-n="${Design.esc(d.name)}">✕</button></div>`).join('')}
       <div class="info">Jeder Tacho wird automatisch auch im Ordner Dokumente/Tacho-Designs gespeichert (bleibt nach Neuinstallation erhalten). Ein Design ist eine Datei. Du kannst sie laden, ohne die App neu zu bauen. Schicke mir Bilder mit Beschriftung, ich mache daraus Dateien, oder baue selbst im Creator.</div>`);
     h += det('apps', 'Apps, Split-Bildschirm, HERE WeGo', () => `
-      ${chk('appCtl', 'Andere Apps per Sprache bedienen', 'öffnen, schließen, zurück, tippen, scrollen, schreiben')}
-      <button class="act" data-do="phoneperm">Telefon und Kontakte erlauben</button>
-      <button class="act" data-do="accopen">Bedienungshilfe prüfen und öffnen</button>
       <div class="row"><label>App für den geteilten Bildschirm<small>${S.splitApp.label ? Design.esc(S.splitApp.label) : 'noch keine gewählt'}</small></label><button class="mv" style="width:auto;padding:0 10px" data-do="appsload">Wählen</button></div>
       <div id="applist" class="applist"></div>
       <div class="row"><label>Tankstellen-Umkreis (km)</label><input type="number" min="1" max="100" data-k="fuelKm" value="${S.fuelKm}" style="width:80px"></div>
-      <div class="info">Geteilter Bildschirm: Knopf ◫ oben oder „Split mit Navigation“ (ohne eigene Wahl: HERE WeGo). Mit eingeschalteter Bedienungshilfe teilt die App den Bildschirm selbst, sonst öffnet sie die Wunsch-App daneben.</div>`);
+      <div class="info">Geteilter Bildschirm: Knopf ◫ oben oder „Split mit Navigation“ (ohne eigene Wahl: HERE WeGo). Klappt das nicht, teile den Bildschirm über die App-Übersicht.</div>`);
     h += det('altsec', 'Höhe', () => `
       ${sel('altRef', 'Höhe anzeigen über', [['nn', 'Normalnull (NN, wie auf Karten)'], ['nap', 'Amsterdamer Null (NAP)'], ['ell', 'Ellipsoid (rohe GPS-Höhe, WGS84)']])}
       <div class="row"><label>NAP-Unterschied (m)<small>NAP = NN minus dieser Wert, normal 0</small></label><input type="number" step="0.01" data-k="napOff" value="${S.napOff}" style="width:80px"></div>
@@ -1005,7 +944,6 @@
     if (t.dataset.mv) { const i = S.tiles.indexOf(t.dataset.mv), j = clamp(i + +t.dataset.d, 0, S.tiles.length - 1); S.tiles.splice(j, 0, S.tiles.splice(i, 1)[0]); save(true); render(); return buildPanel(); }
     const d = t.dataset.do;
     if (d === 'close') closeSheet();
-    if (d === 'phoneperm') { if (!Phone) toast('Nur in der APK'); else Phone.ensure().then((r) => toast(r.ok ? 'Telefon und Kontakte erlaubt' : 'Nicht erlaubt. In den App-Infos unter Berechtigungen freigeben.', 6000)); }
     if (d === 'dnew') openCreator(null);
     if (d === 'gguide') { const o = document.createElement('div'); o.className = 'guide'; o.innerHTML = '<div class="gbox">' + Guide.html() + '<button class="act pri" data-g="ai">KI-Text kopieren</button><button class="act" data-g="x">Schließen</button></div>'; o.onclick = (ev) => { const g = ev.target.dataset.g; if (g === 'x' || ev.target === o) o.remove(); if (g === 'ai') copyAi(); }; document.body.appendChild(o); }
     if (d === 'gai') copyAi();
@@ -1017,7 +955,6 @@
     if (d === 'dserver') { toast('Hole Designs …', 6000); fetchDesigns().then((n) => toast(n ? n + ' Designs geladen' : 'Keine Designs auf dem Server', 4000)).catch((er) => toast('Server: ' + errMsg(er), 6000)); }
     if (d === 'ddel' && confirm('Design „' + t.dataset.n + '“ löschen?')) { Design.Store.del(t.dataset.n).then(() => { if (S.dLand === t.dataset.n) S.dLand = ''; if (S.dSplit === t.dataset.n) S.dSplit = ''; if (S.dPort === t.dataset.n) S.dPort = ''; save(true); cur = null; applyDesign(); loadDesigns(); }); }
     if (d === 'dexp') Design.Store.get(t.dataset.n).then((dd) => { const text = JSON.stringify(dd), name = dd.name + '.tacho.json'; try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Gespeichert: ' + name); } catch (er) { navigator.clipboard && navigator.clipboard.writeText(text).then(() => toast('In die Zwischenablage kopiert')); } });
-    if (d === 'accopen') { if (!AppCtl) { toast('Nur in der APK'); return; } AppCtl.accessEnabled().then((r) => { if (r.enabled) toast('Bedienungshilfe ist an', 4000); else { AppCtl.openAccessSettings(); toast('Schalte hier „Tacho“ ein. Auf neueren Androiden vorher in den App-Infos „Eingeschränkte Einstellungen zulassen“ wählen.', 9000); } }); }
     if (d === 'appsload') { if (!AppCtl) { toast('Nur in der APK'); return; } appList().then((l) => { const box = $('#applist'); box.innerHTML = l.map((a) => `<button class="approw ${S.splitApp.pkg === a.p ? 'on' : ''}" data-pkg="${Design.esc(a.p)}" data-l="${Design.esc(a.l)}">${Design.esc(a.l)}</button>`).join(''); }).catch((er) => toast(errMsg(er), 5000)); }
     if (d === 'cmdgo') { const v = $('#cmdIn').value; if (v) heard(v); }
     if (d === 'rday') run({ act: 'reset', what: 'day' });

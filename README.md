@@ -12,5 +12,8 @@ Privater GPS-Tacho für Android (Capacitor). Navigiert wird in der App **HERE We
 Tempo, Tempolimit, Straßenname, Höhe, Kompass, Zähler, Wetter, Tankstellen, Stau, Sprachsteuerung, eigene Designs, Streckenbild.
 Tempolimit, Straße, Tankstellen und Zielsuche nutzen OpenStreetMap-Daten (© OpenStreetMap-Mitwirkende).
 
+## Ohne heikle Rechte
+Keine Bedienungshilfe, kein Zugriff auf Telefon, Anrufliste oder Kontakte.
+
 ## Bauen
 GitHub Actions baut bei jedem Push die APK (Artefakt `here-navi-gps-debug-apk`).

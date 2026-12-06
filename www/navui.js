@@ -807,15 +807,14 @@
     const sc = Math.min(W, H) / 2 / span * 1.15, fr = north ? 0.55 : 0.68, dk = dirK(), cx = W * (dk === 'right' ? 1 - fr : dk === 'left' ? fr : 0.5) + N.pan.x, cy = H * (dk === 'up' ? fr : dk === 'down' ? 1 - fr : 0.5) + N.pan.y, c = Math.cos(lat * Math.PI / 180);
     const P2 = (la, lo) => { const x = (lo - lon) * 111320 * c, y = (la - lat) * 111320; const rx = x * Math.cos(rot) - y * Math.sin(rot), ry = x * Math.sin(rot) + y * Math.cos(rot); return [cx + rx * sc, cy - ry * sc]; };
     const reach = span * 3.2 / 111320, near = (la, lo) => Math.abs(la - lat) < reach && Math.abs(lo - lon) < reach / c;
-    drawTiles(g, th, W, H, lat, lon, sc, rot, cx, cy);
     g.lineCap = 'round'; g.lineJoin = 'round';
-    const hasTiles = X().tiles !== 'aus' && navigator.onLine !== false;
     g.strokeStyle = th.road; g.lineWidth = Math.max(1.5, Math.min(5, 3 * (400 / span) ** 0.3));
     const rds = (A.roads() || []).concat(N.offRoads || []);
-    for (const rd of hasTiles ? [] : rds) {
+    for (const rd of rds) {
       if (!rd.geom.some((p) => near(p.lat, p.lon))) continue;
       g.beginPath(); rd.geom.forEach((p, i) => { const [x, y] = P2(p.lat, p.lon); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
     }
+    drawTiles(g, th, W, H, lat, lon, sc, rot, cx, cy); // über den Linien: wo noch keine Kachel da ist, bleiben sie sichtbar
     const rt = N.route, i0 = Math.max(0, (N.guide ? N.guide.idx : 0) - 1);
     const line = (from, to, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); let st = false; for (let i = from; i < to; i++) { const p = rt.shape[i]; if (!near(p.lat, p.lon) && !st) continue; const [x, y] = P2(p.lat, p.lon); if (!st) { g.moveTo(x, y); st = true; } else g.lineTo(x, y); } g.stroke(); g.setLineDash([]); };
     line(0, i0 + 1, th.done, 6); line(i0, rt.shape.length, th.route, 9, walk ? [1, 14] : null); line(i0, rt.shape.length, th.core, walk ? 4 : 3, walk ? [1, 14] : null);

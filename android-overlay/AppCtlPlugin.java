@@ -20,7 +20,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.util.List;
 
-/** Andere Apps öffnen, Medientasten, Lautstärke, HERE WeGo, Bluetooth-Headset-Mikrofon, Hintergrunddienst. */
+/** Andere Apps öffnen, Medientasten, Lautstärke, Navigation, Bluetooth-Headset-Mikrofon, Hintergrunddienst. */
 @CapacitorPlugin(name = "AppCtl", permissions = {
         @Permission(alias = "bt", strings = {"android.permission.BLUETOOTH_CONNECT"})
 })
@@ -76,7 +76,7 @@ public class AppCtlPlugin extends Plugin {
 
     @PluginMethod
     public void adjacent(PluginCall call) {
-        String pk = call.getString("pkg", "com.here.app.maps");
+        String pk = call.getString("pkg", "com.google.android.apps.maps");
         Intent li = getContext().getPackageManager().getLaunchIntentForPackage(pk);
         if (li == null) { call.reject("App nicht gefunden"); return; }
         li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
@@ -141,27 +141,36 @@ public class AppCtlPlugin extends Plugin {
         call.resolve();
     }
 
-    /** HERE WeGo öffnen, mit {url} gleich mit Ziel. Nicht installiert: Store öffnen. */
+    /** Navigation starten: {lat, lon, name} oder {query}; app = google | sygic | geo | ask */
     @PluginMethod
-    public void here(PluginCall call) {
-        final String pkg = "com.here.app.maps";
-        String url = call.getString("url", "");
-        JSObject o = new JSObject();
+    public void navigate(PluginCall call) {
+        String q = call.getString("query", "");
+        String app = call.getString("app", "google");
+        String name = call.getString("name", "Ziel");
+        boolean hasPos = call.hasOption("lat") && call.hasOption("lon");
+        double lat = call.getDouble("lat", 0.0), lon = call.getDouble("lon", 0.0);
         try {
-            Intent start = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
-            if (start == null) {
-                startNew(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
-                o.put("installed", false);
-                call.resolve(o);
-                return;
+            Intent i;
+            if ("sygic".equals(app) && hasPos) {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse("com.sygic.aura://coordinate|" + lon + "|" + lat + "|drive"));
+            } else if ("google".equals(app)) {
+                String dest = hasPos ? (lat + "," + lon) : Uri.encode(q);
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + dest + "&mode=d"));
+                i.setPackage("com.google.android.apps.maps");
+            } else {
+                String geo = hasPos ? ("geo:" + lat + "," + lon + "?q=" + lat + "," + lon + "(" + Uri.encode(name) + ")") : ("geo:0,0?q=" + Uri.encode(q));
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(geo));
+                if ("ask".equals(app)) i = Intent.createChooser(i, "Navigation mit");
             }
-            if (!url.isEmpty()) {
-                try { startNew(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg)); }
-                catch (Exception e) { startNew(start); }
-            } else startNew(start);
-            o.put("installed", true);
-            call.resolve(o);
-        } catch (Exception e) { call.reject("Start fehlgeschlagen: " + e.getMessage()); }
+            startNew(i);
+            call.resolve();
+        } catch (Exception e) {
+            try {
+                String geo = hasPos ? ("geo:" + lat + "," + lon + "?q=" + lat + "," + lon) : ("geo:0,0?q=" + Uri.encode(q));
+                startNew(new Intent(Intent.ACTION_VIEW, Uri.parse(geo)));
+                call.resolve();
+            } catch (Exception e2) { call.reject("Keine Navigations-App gefunden"); }
+        }
     }
 
     @PluginMethod

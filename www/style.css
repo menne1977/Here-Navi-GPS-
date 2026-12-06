@@ -426,3 +426,11 @@ body.land.nv-dock .nvD{font-size:min(calc(24px*var(--nv-scale,1)),17cqw)}
 #npLanes i{font-style:normal;min-width:34px;height:46px;padding:0 4px;border-radius:8px;border:1px solid #ffffff33;display:flex;align-items:center;justify-content:center;font-size:24px;color:#ffffff55;background:#16233a}
 #npLanes i.on{color:#fff;background:#2f8bff;border-color:#9cc8ff}
 #npBtns{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
+
+/* Abbiege-Ansichten */
+.nvBan{position:relative} .nvBan .nvI{cursor:pointer}
+.nvbar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#ffffff22;pointer-events:none} .nvbar i{display:block;height:100%;background:var(--nv-col,#7cc0ff);transition:width .8s linear}
+body.nv-v1 .nvBan .nvI{width:min(44vw,38vh);height:min(44vw,38vh);flex:none}
+body.nv-v1 .nvBan .nvS,body.nv-v1 .nvBan .nvN{display:none}
+body.nv-v2 .nvBan .nvI,body.nv-v2 .nvBan .nvsm{width:min(24vw,22vh);height:min(24vw,22vh);flex:none}
+body.nv-v2 .nvBan .nvsm{display:block} body.nv-v2 .nvBan .nvS{display:none}

@@ -9,9 +9,9 @@
     ['alt', 'Höhe'], ['altnn', 'Höhe über Normalnull'], ['altnap', 'Höhe über Amsterdamer Null'], ['altell', 'Höhe über Ellipsoid'], ['dir', 'Richtung in Grad'], ['dirname', 'Richtung als Buchstabe'], ['acc', 'Beschleunigung'], ['g', 'G-Kraft'],
     ['max', 'Höchsttempo heute'], ['avg', 'Durchschnitt Trip'], ['time', 'Fahrzeit Trip'], ['day', 'Tageskilometer'], ['trip', 'Trip-Kilometer'], ['total', 'Gesamtkilometer'],
     ['clock', 'Uhrzeit'], ['date', 'Datum'], ['gps', 'GPS-Genauigkeit'], ['sat', 'Satelliten'], ['temp', 'Außentemperatur'], ['gust', 'Böen'], ['grade', 'Steigung'],
-    ['wind', 'Windgeschwindigkeit'], ['winddir', 'Windrichtung'], ['hum', 'Luftfeuchte'], ['feels', 'Gefühlte Temperatur'], ['wx', 'Wetter als Text'], ['rain', 'Niederschlag'], ['ref', 'Straßennummer (z. B. A 42)'], ['roadname', 'Straßenname als Wert'], ['battery', 'Handy-Akku'], ['lat', 'Breitengrad'], ['lon', 'Längengrad'], 
+    ['wind', 'Windgeschwindigkeit'], ['winddir', 'Windrichtung'], ['hum', 'Luftfeuchte'], ['feels', 'Gefühlte Temperatur'], ['wx', 'Wetter als Text'], ['rain', 'Niederschlag'], ['ref', 'Straßennummer (z. B. A 42)'], ['roadname', 'Straßenname als Wert'], ['battery', 'Handy-Akku'], ['navdist', 'Navi: Entfernung bis Abbiegen'], ['navturn', 'Navi: Abbiegepfeil'], ['navstreet', 'Navi: nächste Straße'], ['navremain', 'Navi: Restweg'], ['navdur', 'Navi: Restdauer'], ['naveta', 'Navi: Ankunftszeit'], ['lat', 'Breitengrad'], ['lon', 'Längengrad'], 
   ];
-  const TYPES = { text: 'Text', value: 'Wert', bar: 'Balken', arc: 'Bogen', needle: 'Nadel', dial: 'Skala', rect: 'Fläche', image: 'Bild', sign: 'Tempo-Schild', road: 'Straßenname', next: 'Nächstes Limit', navi: 'HERE-WeGo-Knopf' };
+  const TYPES = { text: 'Text', value: 'Wert', bar: 'Balken', arc: 'Bogen', needle: 'Nadel', dial: 'Skala', rect: 'Fläche', image: 'Bild', sign: 'Tempo-Schild', road: 'Straßenname', next: 'Nächstes Limit', navi: 'Navi-Anzeige' };
   const SHOW = [['always', 'immer'], ['over', 'nur zu schnell'], ['near', 'nur knapp drüber'], ['ok', 'nur im Limit'], ['notover', 'nicht zu schnell'], ['hasLimit', 'nur wenn Limit bekannt'], ['noLimit', 'nur ohne Limit']];
   const FONTS = { sans: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', mono: 'ui-monospace,"Roboto Mono",Menlo,monospace', condensed: '"Arial Narrow","Roboto Condensed",sans-serif-condensed,sans-serif', serif: 'Georgia,"Times New Roman",serif', digital: '"Courier New",ui-monospace,monospace' };
 
@@ -30,7 +30,7 @@
     navi: { w: 44, h: 18, size: 6, lay: 'quer', color: '', style: '', box: true }
   };
 
-  const DEMO = { speed: 87, kmh: 87, limit: 70, free: -17, alt: 78, dir: 45, dirname: 'NO', acc: 1.2, g: 0.2, max: 142, avg: 63, time: '1:42', day: 38.4, trip: 124.7, total: 48210, clock: '18:32', date: 'Sa., 21. Nov.', gps: 5, sat: '17/24', temp: 8, gust: 32, grade: 2.4, l100: 6.8 };
+  const DEMO = { navdist: '250 m', navturn: '⬅', navstreet: 'Hauptstraße', navremain: '12 km', navdur: '18 min', naveta: '14:32', speed: 87, kmh: 87, limit: 70, free: -17, alt: 78, dir: 45, dirname: 'NO', acc: 1.2, g: 0.2, max: 142, avg: 63, time: '1:42', day: 38.4, trip: 124.7, total: 48210, clock: '18:32', date: 'Sa., 21. Nov.', gps: 5, sat: '17/24', temp: 8, gust: 32, grade: 2.4, l100: 6.8 };
 
   function blank(name) {
     return { format: 'tacho-design', v: 1, name: name || 'Mein Tacho', aspect: 2, orient: 'land', bg: { color: '#070b12', image: '', fit: 'cover' }, els: [] };
@@ -286,7 +286,24 @@
           case 'road': { const t = api.road ? (api.road.name || api.road.ref || '') : ''; if (o.last !== t) { o.inner.textContent = t; o.last = t; } break; }
           case 'sign': api.signHTML(api.limitObj, n.querySelector('.sign')); break;
           case 'navi': {
-            if (o.last !== 'here') { o.last = 'here'; const q = n.querySelector('.dz-navi'); q.className = 'dz-navi dz-navi-' + (e.lay || 'quer') + ' dz-navi-idle' + (e.box ? ' dz-navi-box' : ''); q.innerHTML = '<i><span class="dz-ni">🧭</span></i><span><b>HERE WeGo</b><small>Tippen zum Öffnen</small></span>'; }
+            const nv = api.nav || (opts.edit ? { kind: 'roundabout', exit: 2, exitAng: 90, dNext: 350, street: 'Hauptstraße', then: { kind: 'left', d: 900 }, look: {} } : null);
+            if (!nv) {
+              if (e.idle === false) { n.style.visibility = 'hidden'; o.last = ''; break; }
+              n.style.visibility = ''; if (o.last !== 'idle') { o.last = 'idle'; const q = n.querySelector('.dz-navi'); q.className = 'dz-navi dz-navi-' + (e.lay || 'quer') + ' dz-navi-idle' + (e.box ? ' dz-navi-box' : ''); q.innerHTML = '<i><span class="dz-ni">🧭</span></i><span><b>Kein Ziel</b><small>Tippen: Navi öffnen</small></span>'; }
+              break;
+            }
+            n.style.visibility = '';
+            const lk = nv.look || {}, colr = e.color || ({ blau: '#7cc0ff', weiss: '#ffffff', gelb: '#ffd400', gruen: '#3ef08a', orange: '#ff9f1a' })[lk.col] || '#7cc0ff', sty = e.style || lk.style || 'klassisch';
+            const dist = nv.dNext >= 1000 ? (nv.dNext / 1000).toFixed(nv.dNext >= 10000 ? 0 : 1).replace('.', ',') + ' km' : Math.round(nv.dNext / 10) * 10 + ' m';
+            const th = (nv.then && lk.then !== 'aus' && e.then !== false) ? nv.then : null, fmD = (d) => (d >= 1000 ? (d / 1000).toFixed(d >= 10000 ? 0 : 1).replace('.', ',') + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m');
+            const key = [nv.kind, nv.exit, nv.exitAng, nv.arms ? nv.arms.length : '', th && th.arms ? 'a' : '', dist, nv.street, colr, sty, e.lay, e.box, th ? th.kind + th.exit + fmD(th.d) : ''].join('|');
+            if (o.last !== key) {
+              o.last = key; const ic = api.navIcon ? api.navIcon(nv, { style: sty, col: colr, bg: '#0b1626' }) : '';
+              n.querySelector('.dz-navi').className = 'dz-navi dz-navi-' + (e.lay || 'quer') + (e.box ? ' dz-navi-box' : '');
+              const tic = th && api.navIcon ? api.navIcon(th, { style: sty, col: colr, bg: '#0b1626' }) : '';
+              const thenH = th ? `<em class="nvthen">danach <u>${tic}</u> in ${fmD(th.d)}</em>` : '';
+              n.querySelector('.dz-navi').innerHTML = e.lay === 'pfeil' ? `<i>${ic}</i>${thenH}` : `<i>${ic}</i><span><b>${dist}</b><small>${esc(nv.street || '')}</small>${thenH}</span>`;
+            }
             break;
           }
           case 'next': { const nx = api.next; n.style.visibility = nx ? 'visible' : 'hidden'; if (nx) { api.signHTML(nx.limit, n.querySelector('.sign')); n.querySelector('b').textContent = 'in ' + Math.max(10, Math.round(nx.dist / 10) * 10) + ' m'; } break; }

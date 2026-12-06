@@ -25,7 +25,7 @@
     theme: 'nacht', accent: '#3ddc97', layout: 'auto', colsP: 2, colsL: 2, hero: 1, tsize: 1,
     unit: 'kmh', decimals: false, tol: 3, beep: true, warnSpeak: false, announce: false, preview: true,
     replies: true, vol: 80, wake: false, wakeWord: 'tacho', awake: true, online: true, wxOn: true, satOn: true, bt: false,
-    ver: 2, splitApp: { label: '', pkg: '' }, fuelKm: 10, dLand: '', dPort: '', dSplit: '', scr: {},
+    ver: 2, navi: 'intern', navVoice: true, splitApp: { label: '', pkg: '' }, fuelKm: 10, dLand: '', dPort: '', dSplit: '', scr: {},
     veh: 'auto', tcyc: {}, tix: {}, altRef: 'nn', napOff: 0, tiles: DEFTILES.slice(),
     day: { d: '', dist: 0, mt: 0, max: 0, altMin: null, altMax: null }, trip: { dist: 0, mt: 0, max: 0 }, total: 0, country: 'DE', countryT: 0, lp: null
   };
@@ -160,10 +160,12 @@
       }
     }
     if (window.Track) Track.add(R.lat, R.lon, R.alt, v, t, c.accuracy);
+    if (window.NavPlus && NavPlus.onPos) NavPlus.onPos(v, t);
     R.lastPos = { lat: R.lat, lon: R.lon, t, v };
     S.lp = { lat: R.lat, lon: R.lon };
     updateLimit();
     heroTarget = v * fu();
+    if (window.NavUI) NavUI.onFix();
     render(); save(); fetchStuff();
   }
   // Höhe in drei Bezügen: NN (Normalhöhennull, wie Landkarten), NAP (Amsterdamer Pegel) und Ellipsoid (rohe GPS-Höhe, WGS84)
@@ -467,6 +469,7 @@
       case 'ref': return { n: null, t: R.road && R.road.ref ? R.road.ref : '–' };
       case 'roadname': return { n: null, t: R.road ? (R.road.name || R.road.ref || '–') : ((R.qname && Date.now() - (R.qT || 0) < 20000) ? R.qname : '–') };
       case 'battery': return R.batt != null ? { n: R.batt } : none;
+      case 'navdist': case 'navturn': case 'navstreet': case 'navremain': case 'navdur': case 'naveta': { const v = window.NavUI ? NavUI.vals()[src] : ''; return { n: null, t: v || '–' }; }
       case 'lat': return R.lat != null ? { n: null, t: R.lat.toFixed(5) } : none;
       case 'lon': return R.lon != null ? { n: null, t: R.lon.toFixed(5) } : none;
       default: return none;
@@ -475,31 +478,32 @@
   const wxText = (c) => c == null ? '–' : c === 0 ? 'Klar' : c <= 2 ? 'Heiter' : c === 3 ? 'Bewölkt' : c <= 48 ? 'Nebel' : c <= 57 ? 'Niesel' : c <= 67 ? 'Regen' : c <= 77 ? 'Schnee' : c <= 82 ? 'Schauer' : c <= 86 ? 'Schneeschauer' : 'Gewitter';
   try { if (navigator.getBattery) navigator.getBattery().then((b) => { const u = () => { R.batt = Math.round(b.level * 100); }; u(); b.addEventListener('levelchange', u); }); } catch (e) { /* egal */ }
   function designApi() {
-    return { get: getVal, state: R.state, limit: R.limit, limitKmh: limitKmh(), fu: fu(), road: R.road, next: S.preview ? R.next : null, limitObj: R.limit, signHTML };
+    return { get: getVal, state: R.state, limit: R.limit, limitKmh: limitKmh(), fu: fu(), road: R.road, next: S.preview ? R.next : null, limitObj: R.limit, signHTML, nav: window.NavUI ? NavUI.navState() : null, navIcon: (st, o) => Nav.icon(st, o) };
   }
   const wantDesign = () => (isSplit() && S.dSplit) ? S.dSplit : (isLand() ? S.dLand : S.dPort);
   async function applyDesign() {
     const name = wantDesign(), b = document.body;
-    if (!name) { if (cur) { cur = null; $('#custom').innerHTML = ''; } b.classList.remove('cd'); return; }
+    if (!name) { if (cur) { cur = null; $('#custom').innerHTML = ''; } b.classList.remove('cd'); if (window.NavUI) NavUI.dock(); return; }
     if (cur && cur.name === name && cur.fill === isSplit()) { cur.m.layout(); return; }
     let d = null; try { d = await Design.Store.get(name); } catch (e) { /* kein Speicher */ }
     if (!d) { b.classList.remove('cd'); cur = null; return; }
     if (wantDesign() !== name) return;
     b.classList.add('cd'); const fill = isSplit(); cur = { name, d, fill, m: Design.mount($('#custom'), d, { fill }) };
+    if (window.NavUI) NavUI.dock();
   }
   let designList = [];
   // Jedes gespeicherte Design wird zusätzlich in den Ordner Documents/Tacho-Designs geschrieben
   const mirrorDesign = (d) => (DFiles ? DFiles.save({ name: d.name, text: JSON.stringify(d) }).catch(() => null) : Promise.resolve(null));
   { const put0 = Design.Store.put; Design.Store.put = async (d) => { const r = await put0(d); mirrorDesign(d); return r; }; }
-  // Mitgelieferte Designs (www/vorlagen) einmalig in die Design-Liste übernehmen
-  const NAVI_TPL = ['Tacho-Quer-Kacheln', 'Tacho-Navi-Links', 'Tacho-Navi-Band', 'Tacho-Navi-Hoch', 'Tacho-Rund-Navi', 'Tacho-Eckig-Navi', 'Tacho-Digital-Navi', 'Tacho-Balken-Navi'];
+  // Mitgelieferte Navi-Designs (www/vorlagen) einmalig in die Design-Liste übernehmen
+  const NAVI_TPL = ['Navi-Quer', 'Navi-Hochformat', 'Navi-Split-Hoch', 'Navi-Split-Quer', 'Tacho-Quer-Kacheln', 'Tacho-Navi-Links', 'Tacho-Navi-Band', 'Tacho-Navi-Hoch', 'Tacho-Rund-Navi', 'Tacho-Eckig-Navi', 'Tacho-Digital-Navi', 'Tacho-Balken-Navi'];
   async function installNaviTpl(force) {
     if (!force && S.naviTpl === 4) return 0; let n = 0;
     for (const f of NAVI_TPL) { try { const r = await fetch('vorlagen/' + f + '.tacho.json'); if (!r.ok) continue; const d = Design.parse(await r.text()); delete d.warn; await Design.Store.put(d); n++; } catch (_) { /* weiter */ } }
     S.naviTpl = 4; save(true); return n;
   }
-  setTimeout(() => installNaviTpl(false).then((n) => { if (n) loadDesigns(); if (n) toast('Neue Tacho-Designs sind da (Antippen wechselt die Werte): Einstellungen → Tacho-Designs.', 7000); }).catch(() => {}), 2500);
-  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.dz-navi') && !e.target.closest('.creator,#creator')) showHere(); });
+  setTimeout(() => installNaviTpl(false).then((n) => { if (n) toast('Neue Tacho-Designs sind da (Antippen wechselt die Werte): Einstellungen → Tacho-Designs.', 7000); }).catch(() => {}), 2500);
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.dz-navi') && window.NavUI) NavUI.show(); });
   // Streckenbild als PNG speichern (Bilder/Tacho-Strecken), sonst als Download
   async function saveTrackImage() {
     if (!window.Track) return;
@@ -513,7 +517,7 @@
   async function factoryReset() {
     try { if (window.Track) { Track.stop(); } } catch (_) { /* egal */ }
     try { localStorage.clear(); } catch (_) { /* egal */ }
-    for (const n of ['tacho-designs']) { try { await new Promise((res) => { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 2000); }); } catch (_) { /* egal */ } }
+    for (const n of ['tacho-designs', 'navi-offline']) { try { await new Promise((res) => { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 2000); }); } catch (_) { /* egal */ } }
     try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) { /* egal */ }
     location.reload();
   }
@@ -603,49 +607,26 @@
   loadDesigns();
 
   // ---------- Unterwegs, Navigation, andere Apps ----------
-  // ---------- HERE WeGo ----------
-  async function openHere(o) {
-    o = o || {};
-    const url = o.lat != null ? Here.link(o.lat, o.lon, o.name) : '';
-    if (AppCtl) {
-      try { const r = await AppCtl.here({ url }); if (r && r.installed === false) { toast('HERE WeGo ist nicht installiert. Ich öffne den Store.', 6000); return false; } return true; }
-      catch (e) { toast('HERE WeGo: ' + ((e && e.message) || e), 5000); return false; }
+  const NAVI = { intern: 'dem eigenen Navi', google: 'Google Maps', sygic: 'Sygic', geo: 'einer anderen Karten-App', ask: 'Auswahl jedes Mal' };
+  function navigateTo(o) {
+    if (S.navi === 'intern' && window.NavUI) {
+      if (o.lat != null) return NavUI.start({ lat: o.lat, lon: o.lon, name: o.name || 'Ziel' });
+      if (o.query) return NavUI.go(o.query);
     }
-    window.open(url || 'https://wego.here.com/', '_blank'); return true;
+    const a = Object.assign({ app: S.navi }, o);
+    if (AppCtl) return AppCtl.navigate(a).catch((e) => toast('Navigation: ' + ((e && e.message) || e), 5000));
+    const url = o.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lon}&travelmode=driving` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(o.query || '')}`;
+    window.open(url, '_blank');
   }
-  async function hereTo(q) {
-    let l = [];
-    try { l = await Here.find(q, R.lat != null ? R : S.lp); } catch (e) { await openHere(); return 'Die Zielsuche braucht Internet. Gib das Ziel in HERE WeGo ein.'; }
-    if (!l.length) return 'Ich finde ' + q + ' nicht.';
-    const ok = await openHere(l[0]);
-    return ok ? 'HERE WeGo mit Ziel ' + l[0].name + (l[0].more ? ', ' + l[0].more : '') + '.' : '';
-  }
-  function showHere() {
-    if ($('.herebox')) return;
-    const o = document.createElement('div'); o.className = 'guide herebox';
-    o.innerHTML = '<div class="gbox"><h3>HERE WeGo</h3><input type="text" id="hereQ" placeholder="Ziel, z. B. Köln Hauptbahnhof" style="width:100%;max-width:none"><button class="act pri" data-h="find">Ziel suchen</button><div id="hereList"></div><button class="act" data-h="open">HERE WeGo öffnen</button><button class="act" data-h="split">Neben dem Tacho öffnen</button><button class="act" data-h="x">Schließen</button></div>';
-    let hits = [];
-    const search = async () => {
-      const q = o.querySelector('#hereQ').value.trim(), box = o.querySelector('#hereList'); if (!q) return;
-      box.textContent = 'Suche …';
-      try { hits = await Here.find(q, R.lat != null ? R : S.lp); } catch (e) { box.textContent = 'Suche braucht Internet. Gib das Ziel direkt in HERE WeGo ein.'; return; }
-      box.innerHTML = hits.length ? hits.map((x, i) => '<button class="act" data-i="' + i + '">' + Design.esc(x.name) + '<br><small>' + Design.esc(x.more) + '</small></button>').join('') : 'Nichts gefunden.';
-    };
-    o.querySelector('#hereQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
-    o.onclick = (e) => {
-      if (e.target === o) return o.remove();
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.i != null) { openHere(hits[+b.dataset.i]); o.remove(); return; }
-      const h = b.dataset.h;
-      if (h === 'find') search();
-      if (h === 'open') { openHere(); o.remove(); }
-      if (h === 'split') { o.remove(); run({ act: 'split', name: 'navi' }); }
-      if (h === 'x') o.remove();
-    };
-    document.body.appendChild(o);
-  }
-  function navigateTo(o) { return o.query ? hereTo(o.query).then((t) => { if (t) say(t); }) : openHere(o); }
-  $('#bNav').onclick = showHere;
+  if (window.NavUI) NavUI.init({
+    R, S, toast, save, hasNaviEl: () => !!(cur && cur.d && cur.d.els.some((e) => e.t === 'navi')), fetch: (u, o) => fetch(u, o), roads: () => engine.roads, heading: () => headingNow(),
+    live: () => { const av = altVals(), h = headingNow(); return { speed: S.decimals ? fmt(R.speed * fu(), 1) : String(Math.round(R.speed * fu())), unit: uName(), limit: R.limit && R.limit.v != null ? String(Math.round(R.limit.v * fu())) : (R.limit && R.limit.kind === 'none' ? '∞' : '–'), alt: av.sel != null ? Math.round(av.sel) + ' m' : '–', altName: 'Höhe ' + ALTN[S.altRef], dir: h != null ? dirName(h) + ' ' + Math.round(h) + '°' : '–' }; },
+    speak: (t, o) => { o = o || {}; if (Voice) Voice.speak({ text: t, pitch: o.pitch || 1, rate: o.rate || 1.02, voice: o.voice || '', volume: S.vol }).catch(() => {}); else if (window.speechSynthesis) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'de-DE'; if (o.pitch) u.pitch = o.pitch; if (o.rate) u.rate = o.rate; if (o.voice) { const v = speechSynthesis.getVoices().find((x) => x.name === o.voice); if (v) u.voice = v; } speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* egal */ } } },
+    voices: async () => { if (Voice) { const r = await Voice.voices(); return r.voices || []; } return (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^de/i.test(v.lang)).map((v) => ({ name: v.name, network: !v.localService, installed: true })); },
+    saveGpx: (name, text) => (DFiles && DFiles.saveGpx ? DFiles.saveGpx({ name, text }) : Promise.reject(new Error('nur in der APK'))),
+    jams: () => { if (S.online && Date.now() - (Places.P.jamT || 0) > 120000) placesApi.refresh(false); return Places.P.jams; }
+  });
+  $('#bNav').onclick = () => NavUI.show();
   const placesApi = { navigate: navigateTo, toast, refresh: (force) => Places.ensure(R.lat != null ? { lat: R.lat, lon: R.lon, heading: R.approx ? null : headingNow() } : (S.lp ? { lat: S.lp.lat, lon: S.lp.lon, heading: null } : null), S.fuelKm, !!force) };
   const errMsg = (e) => (e && e.message) || String(e);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -654,9 +635,9 @@
   async function doSplit(a) {
     if (!AppCtl) return 'Das geht nur in der APK.';
     if (a.off) return 'Beende den geteilten Bildschirm über die App-Übersicht.';
-    let pkg = S.splitApp.pkg || Here.PKG, label = S.splitApp.label || 'HERE WeGo';
+    let pkg = S.splitApp.pkg, label = S.splitApp.label;
     if (a.name) {
-      if (/navi|karte|maps/.test(a.name)) { pkg = Here.PKG; label = 'HERE WeGo'; }
+      if (/navi|karte|maps/.test(a.name)) { pkg = S.navi === 'sygic' ? 'com.sygic.aura' : 'com.google.android.apps.maps'; label = NAVI[S.navi] || 'Navigation'; }
       else { const q = a.name.toLowerCase(), l = (await appList()).find((x) => x.l.toLowerCase().includes(q)); if (!l) return 'Ich finde keine App namens ' + a.name + '.'; pkg = l.p; label = l.l; }
     }
     if (!pkg) { openSheet('apps'); return 'Wähle zuerst die App für den geteilten Bildschirm.'; }
@@ -664,17 +645,34 @@
     return label + ' wird daneben geöffnet. Falls nichts passiert, teile den Bildschirm über die App-Übersicht.';
   }
   function appAct(a) {
-    if (!AppCtl && a.act !== 'navto' && a.act !== 'navshow') return Promise.resolve('Das geht nur in der APK.');
+    if (!AppCtl && !/^nav/.test(a.act)) return Promise.resolve('Das geht nur in der APK.');
     const ok = (t) => () => t, bad = (t) => (e) => (t ? t : errMsg(e));
     switch (a.act) {
-      case 'openapp': return a.navi ? openHere().then((o2) => (o2 ? 'Ich öffne HERE WeGo.' : ''))
+      case 'openapp': return a.navi ? AppCtl.launch({ name: S.navi === 'sygic' ? 'sygic' : 'maps' }).then((r) => 'Ich öffne ' + r.label + '.').catch(bad('Keine Navigations-App gefunden.'))
         : AppCtl.launch({ name: a.name }).then((r) => 'Ich öffne ' + r.label + '.').catch(bad('Ich finde keine App namens ' + a.name + '.'));
       case 'sys': if (a.a === 'front') return AppCtl.front().then(ok('Zurück zum Tacho.')); return AppCtl.home().then(ok('Startbildschirm.'));
       case 'media': return AppCtl.media({ key: a.key }).then(ok({ pause: 'Pause.', play: 'Weiter.', next: 'Nächster Titel.', prev: 'Vorheriger Titel.' }[a.key]));
       case 'sysvol': return AppCtl.volume({ dir: a.up ? 'up' : 'down' }).then(ok(a.up ? 'Lauter.' : 'Leiser.'));
       case 'split': return doSplit(a);
-      case 'navto': return hereTo(a.q);
-      case 'navshow': return openHere().then((o2) => (o2 ? 'Ich öffne HERE WeGo.' : ''));
+      case 'navto': if (S.navi === 'intern') return NavUI.go(a.q); navigateTo({ query: a.q }); return Promise.resolve('Navigation nach ' + a.q + ' gestartet.');
+      case 'navopt': { const o = NavUI.opts(); const p = Object.assign({}, a.p || {}); if (a.add) p.scenic = o.scenic.includes(a.add) ? o.scenic : o.scenic.concat(a.add); NavUI.setOpt(p); return Promise.resolve(a.say || 'Eingestellt.'); }
+      case 'naviorient': if (a.v === 'center') NavUI.recenter(); else NavUI.setOrient(a.v); return Promise.resolve(a.say);
+      case 'navlook': NavUI.setLook(a.p); return Promise.resolve(a.say || 'Eingestellt.');
+      case 'navjam': return Promise.resolve(a.yes ? NavUI.jamYes() : NavUI.jamNo());
+      case 'navgo': return Promise.resolve(NavUI.prevGo(a.n));
+      case 'navalt': return NavUI.altRoute();
+      case 'navshare': return NavUI.shareEta();
+      case 'navplus': return window.NavPlus ? NavPlus.voice(a.what) : Promise.resolve('Nicht verfügbar.');
+      case 'navoffline': return a.name ? NavUI.startOffline(a.name) : NavUI.saveOffline();
+      case 'navavoid': if (a.id === 'all') NavUI.setOpt({ avoid: [] }); else NavUI.setAvoid(a.id, a.on); return Promise.resolve(a.say || 'Eingestellt.');
+      case 'navsave': return NavUI.saveHere(a.kind, a.label);
+      case 'navwalk': return NavUI.walkOn();
+      case 'navtheme': NavUI.setTheme(a.id); return Promise.resolve('Kartenfarbe ' + a.id + '.');
+      case 'navzoom': if (a.d === 'in') NavUI.zoomIn(); else if (a.d === 'out') NavUI.zoomOut(); else NavUI.zoomAuto(); return Promise.resolve('Karte.');
+      case 'navstop': return Promise.resolve(NavUI.stop(true));
+      case 'navinfo': return Promise.resolve(NavUI.info());
+      case 'navrepeat': return Promise.resolve(NavUI.repeat());
+      case 'navshow': NavUI.show(); return Promise.resolve('Navigation.');
       default: return Promise.resolve('');
     }
   }
@@ -809,6 +807,7 @@
       case 'settings': if (a.open) openSheet(); else closeSheet(); msg = a.open ? 'Einstellungen.' : 'Geschlossen.'; break;
       case 'places': Places.show(a.tab, placesApi); msg = a.tab === 'fuel' ? 'Tankstellen in der Nähe. Antippen startet die Navigation.' : 'Autobahn-Meldungen.'; break;
       case 'settotal': S.total = a.n; msg = 'Gesamtkilometer ' + a.n + '.'; break;
+      case 'navi': S.navi = a.id; msg = 'Navigation mit ' + NAVI[a.id] + '.'; break;
       case 'openapp': case 'sys': case 'media': case 'sysvol': case 'split': case 'navto': case 'navshow':
         appAct(a).then((t) => { if (t) say(t); }).catch((e) => say(errMsg(e)));
         break;
@@ -864,7 +863,7 @@
     h += det('voice', 'Sprache', () => `
       ${chk('wake', 'Aktivierungswort immer bereit', 'Mikrofon-Knopf lange drücken schaltet auch um')}
       <div class="row"><label>Aktivierungswort</label><input type="text" id="wakeWord" value="${S.wakeWord}" style="width:140px"></div>
-      ${chk('replies', 'Antworten sprechen')}
+      ${chk('replies', 'Antworten sprechen')}${chk('navVoice', 'Navi-Ansagen')}
       <div class="row"><label>Lautstärke</label><input type="range" min="10" max="100" step="5" value="${S.vol}" data-k="vol"></div>
       ${chk('bt', 'Bluetooth-Headset als Mikrofon')}
       <div class="info">Tippe auf 🎙 und sprich, oder sage das Aktivierungswort. Die Erkennung braucht Internet und das deutsche Sprachpaket der Google-App.</div>`);
@@ -878,20 +877,24 @@
       ${sel('dLand', 'Tacho quer', [['', 'Kacheln (Standard)']].concat(designList.map((d) => [d.name, d.name])))}
       ${sel('dSplit', 'Tacho im geteilten Bildschirm', [['', 'wie quer/hochkant']].concat(designList.map((d) => [d.name, d.name])))}
       ${sel('dPort', 'Tacho hochkant', [['', 'Kacheln (Standard)']].concat(designList.map((d) => [d.name, d.name])))}
-      <div class="info">Im Creator gibt es das Element „HERE-WeGo-Knopf“.</div>
+      <div class="row"><label>Navi im Tacho<small>Pfeil, Entfernung und Straße bei laufender Route</small></label><select data-nl="dock">${[['oben', 'Leiste oben im Tacho'], ['unten', 'Leiste unten im Tacho'], ['fenster', 'Schwebendes Fenster'], ['design', 'Nur im eigenen Design (Navi-Element)'], ['aus', 'Aus']].map(([v, t]) => `<option value="${v}" ${window.NavUI && NavUI.look().dock === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="info">Tipp: Im Creator gibt es das Element „Navi-Anzeige“. Steckt es im Design, erscheint das Navi genau dort.</div>
       <button class="act pri" data-do="dnew">Eigenen Tacho erstellen</button>
       <button class="act" data-do="gguide">Anleitung</button>
       <button class="act" data-do="gai">KI-Text kopieren (für andere KI)</button>
       <button class="act" data-do="dpaste">Design-Text einfügen (von KI)</button>
       <button class="act" data-do="dload">Design-Datei laden (.tacho.json)</button>
+      <button class="act pri" data-do="dnavi">Navi-Designs verwenden (Quer, Hochformat, Split)</button>
       <button class="act pri" data-do="dexpall">Alle Tachos in Ordner speichern (Dokumente/Tacho-Designs)</button>
       <button class="act" data-do="dfolder">Tachos aus Ordner laden</button>
       <button class="act" data-do="dserver">Designs vom Server holen</button>
       ${designList.map((d) => `<div class="tl"><label>${Design.esc(d.name)}</label><button class="mv" style="width:auto;padding:0 8px" data-do="dedit" data-n="${Design.esc(d.name)}">Bearbeiten</button><button class="mv" style="width:auto;padding:0 8px" data-do="dexp" data-n="${Design.esc(d.name)}">Export</button><button class="mv" data-do="ddel" data-n="${Design.esc(d.name)}">✕</button></div>`).join('')}
       <div class="info">Jeder Tacho wird automatisch auch im Ordner Dokumente/Tacho-Designs gespeichert (bleibt nach Neuinstallation erhalten). Ein Design ist eine Datei. Du kannst sie laden, ohne die App neu zu bauen. Schicke mir Bilder mit Beschriftung, ich mache daraus Dateien, oder baue selbst im Creator.</div>`);
-    h += det('apps', 'Apps, Split-Bildschirm, HERE WeGo', () => `
+    h += det('apps', 'Apps, Split-Bildschirm, Navigation', () => `
       <div class="row"><label>App für den geteilten Bildschirm<small>${S.splitApp.label ? Design.esc(S.splitApp.label) : 'noch keine gewählt'}</small></label><button class="mv" style="width:auto;padding:0 10px" data-do="appsload">Wählen</button></div>
       <div id="applist" class="applist"></div>
+      <div class="row"><label>Erste Navi-Ansage vor dem Abbiegen</label><select data-nl="ann">${[['250', '250 m'], ['500', '500 m'], ['750', '750 m'], ['1000', '1 km'], ['auto', 'Nach Tempo']].map(([v, t]) => `<option value="${v}" ${window.NavUI && String(NavUI.look().ann) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${sel('navi', 'Navigation', [['intern', 'Eigenes Navi (in der App)'], ['google', 'Google Maps'], ['sygic', 'Sygic'], ['geo', 'Andere Karten-App'], ['ask', 'Jedes Mal fragen']])}
       <div class="row"><label>Tankstellen-Umkreis (km)</label><input type="number" min="1" max="100" data-k="fuelKm" value="${S.fuelKm}" style="width:80px"></div>
       <div class="info">Geteilter Bildschirm: Knopf ◫ oben oder „Split mit Navigation“ (ohne eigene Wahl: HERE WeGo). Klappt das nicht, teile den Bildschirm über die App-Übersicht.</div>`);
     h += det('altsec', 'Höhe', () => `
@@ -915,6 +918,7 @@
 
   $('#panel').addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.nl && window.NavUI) { NavUI.setLook({ [t.dataset.nl]: t.value }); return; }
     if (t.dataset.k) {
       const k = t.dataset.k; let v = t.type === 'checkbox' ? t.checked : (t.type === 'range' || t.type === 'number' || ['colsP', 'colsL'].includes(k) ? +t.value : t.value);
       if (t.type === 'checkbox') return run({ act: 'toggle', key: k, on: v });
@@ -948,6 +952,7 @@
     if (d === 'gguide') { const o = document.createElement('div'); o.className = 'guide'; o.innerHTML = '<div class="gbox">' + Guide.html() + '<button class="act pri" data-g="ai">KI-Text kopieren</button><button class="act" data-g="x">Schließen</button></div>'; o.onclick = (ev) => { const g = ev.target.dataset.g; if (g === 'x' || ev.target === o) o.remove(); if (g === 'ai') copyAi(); }; document.body.appendChild(o); }
     if (d === 'gai') copyAi();
     if (d === 'dpaste') { const o = document.createElement('div'); o.className = 'guide'; o.innerHTML = '<div class="gbox"><h3>Design-Text einfügen</h3><textarea id="gpaste" placeholder="Hier den Text der KI einfügen"></textarea><button class="act pri" data-g="ok">Laden</button><button class="act" data-g="x">Abbrechen</button></div>'; o.onclick = async (ev) => { const g = ev.target.dataset.g; if (g === 'x') o.remove(); if (g === 'ok') { try { const dd = await importText($('#gpaste').value); o.remove(); toast('Design geladen: ' + dd.name + '. Jetzt oben auswählen.', 6000); buildPanel('designs'); } catch (er) { toast('Das ist kein gültiges Design: ' + errMsg(er), 7000); } } }; document.body.appendChild(o); }
+    if (d === 'dnavi') installNaviTpl(true).then(() => { S.dLand = 'Navi Quer'; S.dPort = 'Navi Hochformat'; S.dSplit = isLand() ? 'Navi Split Quer' : 'Navi Split Hoch'; save(true); location.reload(); }).catch((er) => toast(errMsg(er), 6000));
     if (d === 'dexpall') exportAllDesigns().catch((er) => toast(errMsg(er), 6000));
     if (d === 'dfolder') importFolder().catch((er) => toast(errMsg(er), 6000));
     if (d === 'dedit') openCreator(t.dataset.n);
@@ -963,7 +968,7 @@
     if (d === 'trkon') { if (!window.Track) return; if (Track.on) { Track.stop(); toast('Aufzeichnung gestoppt', 3000); } else { Track.start(); toast('Aufzeichnung läuft', 3000); } buildPanel('track'); }
     if (d === 'trkimg') saveTrackImage().catch((er) => toast('Bild: ' + errMsg(er), 6000));
     if (d === 'trkclear' && confirm('Aufgezeichnete Strecke löschen?')) { Track.clear(); toast('Strecke gelöscht', 3000); buildPanel('track'); }
-    if (d === 'rfactory' && confirm('Werkseinstellungen: ALLES löschen (Einstellungen, Zähler, Strecke, eigene Tachos)? Die App startet danach wie neu.') && confirm('Wirklich alles zurücksetzen?')) factoryReset();
+    if (d === 'rfactory' && confirm('Werkseinstellungen: ALLES löschen (Einstellungen, Zähler, Strecke, eigene Tachos, Navi-Orte, Offline-Routen)? Die App startet danach wie neu.') && confirm('Wirklich alles zurücksetzen?')) factoryReset();
     if (d === 'rall' && confirm('Alle Einstellungen und Zähler löschen?')) { try { localStorage.removeItem('tacho2'); } catch (_) { /* egal */ } location.reload(); }
   });
   $('#panel').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'cmdIn') { const v = e.target.value; if (v) heard(v); } });

@@ -26,9 +26,9 @@ jobs:
       - name: Android-Projekt erzeugen
         run: npx cap add android
 
-      - name: Eigene App-ID (damit sie neben den anderen Apps installiert bleibt)
+      - name: Eigene App-ID (damit Navi neben Tacho installiert bleibt)
         run: |
-          sed -i 's/applicationId "[^"]*"/applicationId "de.menne.herenavi"/' android/app/build.gradle
+          sed -i 's/applicationId "[^"]*"/applicationId "de.menne.navineu"/' android/app/build.gradle
           grep -n "applicationId\|namespace" android/app/build.gradle
 
       - name: Berechtigungen eintragen (Standort, Internet, Mikrofon)
@@ -73,5 +73,5 @@ jobs:
       - name: APK hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: here-navi-gps-debug-apk
+          name: navineu-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

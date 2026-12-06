@@ -131,7 +131,7 @@
     jct: [['an', 'Kreuzungsansicht kurz vor der Abbiegung'], ['aus', 'Aus']]
   };
   const XL = { rail: 'Warnung vor Bahnübergängen', jam: 'Staus auf der Route (Autobahn)', prev: 'Vor dem Start', prevAuto: 'Vorschau', off: 'Funkloch-Schutz', snap: 'GPS-Anzeige', brk: 'Pausen-Erinnerung', talk: 'Ansagen', wx: 'Wetter auf der Route', lane: 'Spurassistent', jct: 'Kreuzungsansicht', cam: 'Blitzer-Warnung (für Fahrer verboten, § 23 Abs. 1c StVO – nur Daten aus OpenStreetMap, keine mobilen Blitzer)' };
-  const X = () => Object.assign({ rail: 'unsicher', jam: 'frage', prev: 'an', prevAuto: 'an', off: 'an', snap: 'an', cam: 'aus', brk: 'aus', talk: 'voll', wx: 'an', lane: 'an', jct: 'an' }, A.S.navX || {});
+  const X = () => Object.assign({ rail: 'unsicher', jam: 'frage', prev: 'an', prevAuto: 'an', off: 'an', snap: 'an', cam: 'aus', brk: 'aus', talk: 'voll', wx: 'an', lane: 'an', jct: 'an', tiles: 'an' }, A.S.navX || {});
   function setX(patch) { A.S.navX = Object.assign(X(), patch); persist(); renderOpts(); return 'Eingestellt.'; }
   function setSpeech(patch) { A.S.navSpeech = Object.assign(speech(), patch); persist(); renderOpts(); return 'Eingestellt.'; }
   const fold = () => Object.assign({ dir: false, route: false, look: false, map: false, voice: false, extra: false, here: false }, A.S.navFold || {});
@@ -148,7 +148,8 @@
       .map((k) => chips(k, OPT[k], (v) => ((k === 'scenic' || k === 'avoid') ? (o[k] || []).includes(v) : o[k] === v), 'k')).join('');
     const lk = Object.keys(LOOK).map((k) => chips(k, LOOK[k], (v) => String(l[k]) === v, 'l')).join('')
       + `<div class="nvprev">${bannerHTML({ kind: 'roundabout', exit: 2, exitAng: 90, dNext: 350, street: 'Hauptstraße', then: { kind: 'left', d: 900 } })}</div>`;
-    const map = `<div class="nsC">${Object.keys(THEMES).map((k) => `<button class="nsChip${(A.S.navMap || 'nacht') === k ? ' on' : ''}" data-theme="${k}">${THEMES[k].n}</button>`).join('')}</div>`;
+    const map = `<div class="nsC">${Object.keys(THEMES).map((k) => `<button class="nsChip${(A.S.navMap || 'nacht') === k ? ' on' : ''}" data-theme="${k}">${THEMES[k].n}</button>`).join('')}</div>`
+      + `<div class="nsC"><button class="nsChip${X().tiles !== 'aus' ? ' on' : ''}" data-x="tiles" data-v="an">Straßenkarte</button><button class="nsChip${X().tiles === 'aus' ? ' on' : ''}" data-x="tiles" data-v="aus">Nur Linien</button></div>`;
     const sec = (id, title, sub, body) => `<details class="nsFold" data-fold="${id}"${fd[id] ? ' open' : ''}><summary><b>${title}</b><small>${sub}</small></summary>${body}</details>`;
     return sec('route', 'Route', esc(optSummary(o)), route)
       + sec('look', 'Anzeige und Ansage', esc([LOOK.style.find((x) => x[0] === l.style)[1], LOOK.size.find((x) => x[0] === l.size)[1], 'Ansage ' + LOOK.ann.find((x) => x[0] === String(l.ann))[1], LOOK.dock.find((x) => x[0] === l.dock)[1]].join(' · ')), lk)
@@ -419,9 +420,11 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = th.bg; g.fillRect(0, 0, W, H);
     let a = 90, b = -90, c = 180, d = -180; p.res.alts.forEach((rt) => rt.shape.forEach((q) => { a = Math.min(a, q.lat); b = Math.max(b, q.lat); c = Math.min(c, q.lon); d = Math.max(d, q.lon); }));
-    const k = Math.cos((a + b) / 2 * Math.PI / 180), mx = (c + d) / 2, my = (a + b) / 2;
-    const sc = Math.min((W - 40) / Math.max(1e-6, (d - c) * k), (H - 40) / Math.max(1e-6, b - a));
-    const P2 = (la, lo) => [W / 2 + (lo - mx) * k * sc, H / 2 - (la - my) * sc];
+    const mid = [(a + b) / 2, (c + d) / 2], q0 = merc(a, c, 0), q1 = merc(b, d, 0);
+    const zs = Math.min((W - 40) / Math.max(1e-7, q1[0] - q0[0]), (H - 50) / Math.max(1e-7, q0[1] - q1[1]), Math.pow(2, 17));
+    const m0 = merc(mid[0], mid[1], 0), P2 = (la, lo) => { const p = merc(la, lo, 0); return [W / 2 + (p[0] - m0[0]) * zs, H / 2 + (p[1] - m0[1]) * zs]; };
+    drawTiles(g, th, W, H, mid[0], mid[1], zs / (156543.03392 * Math.cos(mid[0] * Math.PI / 180)), 0, W / 2, H / 2);
+    credit(g, W, H);
     g.lineCap = 'round'; g.lineJoin = 'round';
     const order = p.res.alts.map((_, i) => i).filter((i) => i !== p.sel).concat(p.sel);
     order.forEach((i) => { const rt = p.res.alts[i], on = i === p.sel; g.strokeStyle = on ? '#ffffff' : '#00000088'; g.lineWidth = on ? 10 : 8; g.beginPath(); rt.shape.forEach((q, j) => { const [x, y] = P2(q.lat, q.lon); if (j) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.strokeStyle = on ? ALTC[i] : ALTC[i] + '88'; g.lineWidth = on ? 6 : 5; g.stroke(); });
@@ -632,7 +635,7 @@
   }
   function onFix() {
     tick(); if (N.open && !N.route) gpsInfo();
-    if (A.R.lat != null) { const sn = X().snap !== 'aus' && N.st && N.st.snap && !N.st.off ? N.st.snap : null; N.fx = { t: performance.now(), lat: sn ? sn.lat : A.R.lat, lon: sn ? sn.lon : A.R.lon, sp: A.R.speed || 0, hd: A.heading() }; }
+    if (A.R.lat != null) { const sn = X().snap !== 'aus' && N.st && N.st.snap && !N.st.off ? N.st.snap : null; N.fx = { t: performance.now(), lat: sn ? sn.lat : A.R.lat, lon: sn ? sn.lon : A.R.lon, sp: A.R.speed || 0, hd: driveHeading() }; }
     live();
   }
   // ---------- Flüssige Ansicht: zwischen den GPS-Punkten weiterrechnen ----------
@@ -657,6 +660,17 @@
     requestAnimationFrame(frame);
   }
   function startLoop() { if (!rafOn) { rafOn = true; requestAnimationFrame(frame); } }
+  // Fahrtrichtung oben: unterwegs der GPS-Kurs, im Stand oder Schritttempo die Richtung der Strecke
+  function driveHeading() {
+    if ((A.R.speed || 0) > 2 && A.R.heading != null && Date.now() - A.R.headT < 4000) return A.R.heading;
+    const rt = N.route, st = N.st;
+    if (rt && st && !st.off && N.guide) {
+      const a = rt.shape[N.guide.idx]; let j = N.guide.idx + 1; while (j < rt.shape.length - 1 && Nav.hav(a.lat, a.lon, rt.shape[j].lat, rt.shape[j].lon) < 15) j++;
+      const b = rt.shape[j];
+      if (a && b) return (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
+    }
+    return A.heading();
+  }
   // geschätzte aktuelle Lage und weich nachgeführte Richtung
   function viewPos() {
     const f = N.fx; if (!f) return { lat: A.R.lat, lon: A.R.lon, hd: A.heading() };
@@ -738,6 +752,45 @@
     el.innerHTML = l.length ? '<div class="nsSec">Offline-Routen</div><div class="nsTiles">' + l.map((r) => `<div class="nsTile"><button class="nsTb" data-off="${r.id}"><i>💾</i><b>${esc(r.name)}</b><small>${Nav.fmtDist(r.len)} · ohne Internet</small></button><button class="nsTx" data-deloff="${r.id}" aria-label="löschen">✕</button></div>`).join('') + '</div>' : '';
   }
 
+  // ---------- Straßenkarte (OpenStreetMap-Kacheln, nur was gerade zu sehen ist) ----------
+  const tiles = new Map();
+  function tileImg(z, x, y) {
+    const k = z + '/' + x + '/' + y; let t = tiles.get(k);
+    if (t && t.bad && Date.now() - t.bad > 20000) t = null;
+    if (!t) {
+      const img = new Image(); t = { img, ok: false, bad: 0 };
+      img.referrerPolicy = 'strict-origin-when-cross-origin';
+      img.onload = () => { t.ok = true; if (N.prev) drawOverview(); else draw(); };
+      img.onerror = () => { t.bad = Date.now(); };
+      img.src = 'https://tile.openstreetmap.org/' + k + '.png';
+      tiles.set(k, t); if (tiles.size > 220) tiles.delete(tiles.keys().next().value);
+    }
+    return t.ok ? t.img : null;
+  }
+  const dark = (th) => parseInt(th.bg.slice(1, 3), 16) < 128;
+  const merc = (lat, lon, z) => { const n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+  // Mitte (lat/lon) liegt bei (cx,cy); ppm = Bildpunkte je Meter; rot wie bei der Strecke
+  function drawTiles(g, th, W, H, lat, lon, ppm, rot, cx, cy) {
+    if (X().tiles === 'aus') return;
+    const mpp = 156543.03392 * Math.cos(lat * Math.PI / 180);
+    const z = Math.max(3, Math.min(19, Math.round(Math.log2(mpp * ppm))));
+    const k = mpp / Math.pow(2, z) * ppm, c = merc(lat, lon, z), max = Math.pow(2, z);
+    const reach = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) / k;
+    g.save(); g.translate(cx, cy); g.rotate(-rot); g.scale(k, k);
+    if (dark(th)) g.filter = 'invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)';
+    for (let x = Math.floor((c[0] - reach) / 256); x <= Math.floor((c[0] + reach) / 256); x++) for (let y = Math.floor((c[1] - reach) / 256); y <= Math.floor((c[1] + reach) / 256); y++) {
+      if (y < 0 || y >= max || Math.hypot(x * 256 + 128 - c[0], y * 256 + 128 - c[1]) > reach + 182) continue;
+      const img = tileImg(z, ((x % max) + max) % max, y);
+      if (img) g.drawImage(img, x * 256 - c[0], y * 256 - c[1], 256.6, 256.6);
+    }
+    g.restore();
+  }
+  function credit(g, W, H) {
+    if (X().tiles === 'aus') return;
+    const t = '© OpenStreetMap-Mitwirkende'; g.font = '11px sans-serif'; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+    const w = g.measureText(t).width; g.fillStyle = '#000000aa'; g.fillRect(W - w - 10, H - 17, w + 10, 17); g.fillStyle = '#fff'; g.fillText(t, W - 5, H - 5);
+  }
+
   // ---------- Karte zeichnen ----------
   let lastSpan = 400;
   function draw() {
@@ -754,10 +807,12 @@
     const sc = Math.min(W, H) / 2 / span * 1.15, fr = north ? 0.55 : 0.68, dk = dirK(), cx = W * (dk === 'right' ? 1 - fr : dk === 'left' ? fr : 0.5) + N.pan.x, cy = H * (dk === 'up' ? fr : dk === 'down' ? 1 - fr : 0.5) + N.pan.y, c = Math.cos(lat * Math.PI / 180);
     const P2 = (la, lo) => { const x = (lo - lon) * 111320 * c, y = (la - lat) * 111320; const rx = x * Math.cos(rot) - y * Math.sin(rot), ry = x * Math.sin(rot) + y * Math.cos(rot); return [cx + rx * sc, cy - ry * sc]; };
     const reach = span * 3.2 / 111320, near = (la, lo) => Math.abs(la - lat) < reach && Math.abs(lo - lon) < reach / c;
+    drawTiles(g, th, W, H, lat, lon, sc, rot, cx, cy);
     g.lineCap = 'round'; g.lineJoin = 'round';
+    const hasTiles = X().tiles !== 'aus' && navigator.onLine !== false;
     g.strokeStyle = th.road; g.lineWidth = Math.max(1.5, Math.min(5, 3 * (400 / span) ** 0.3));
     const rds = (A.roads() || []).concat(N.offRoads || []);
-    for (const rd of rds) {
+    for (const rd of hasTiles ? [] : rds) {
       if (!rd.geom.some((p) => near(p.lat, p.lon))) continue;
       g.beginPath(); rd.geom.forEach((p, i) => { const [x, y] = P2(p.lat, p.lon); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
     }
@@ -782,6 +837,7 @@
     { const t = 'GPS ±' + Math.round(acc) + ' m', col = acc > 30 ? '#ff4d4f' : acc > 12 ? '#f5b301' : '#22c55e'; g.font = 'bold 13px sans-serif'; const tw = g.measureText(t).width + 24; g.fillStyle = '#000000aa'; g.beginPath(); if (g.roundRect) g.roundRect(10, 10, tw, 26, 13); else g.rect(10, 10, tw, 26); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(22, 23, 4.5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, 31, 24); }
     // Maßstab
     const bar = [50, 100, 200, 500, 1000, 2000, 5000].find((m) => m * sc > 60) || 5000; g.fillStyle = th.core; g.fillRect(12, H - 18, bar * sc, 3); g.font = '12px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(bar >= 1000 ? bar / 1000 + ' km' : bar + ' m', 12, H - 24);
+    credit(g, W, H);
   }
 
   function navState() { const s = N.st; if (!N.route || !s) return null; return { kind: s.kind, exit: s.exit, exitAng: s.exitAng, arms: s.arms, own: s.own, dNext: s.dNext, street: s.street || s.text || '', then: s.then, remain: s.remain, remainT: s.remainT, look: look() }; }

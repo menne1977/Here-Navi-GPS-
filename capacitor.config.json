@@ -2,6 +2,7 @@
   "appId": "de.menne.gps",
   "appName": "GPS Navi Neu",
   "webDir": "www",
+  "android": { "appendUserAgent": "GPSNaviNeu/1.0 (+https://github.com/menne1977/Here-Navi-GPS-)" },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

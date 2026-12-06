@@ -434,3 +434,4 @@ body.nv-v1 .nvBan .nvI{width:min(44vw,38vh);height:min(44vw,38vh);flex:none}
 body.nv-v1 .nvBan .nvS,body.nv-v1 .nvBan .nvN{display:none}
 body.nv-v2 .nvBan .nvI,body.nv-v2 .nvBan .nvsm{width:min(24vw,22vh);height:min(24vw,22vh);flex:none}
 body.nv-v2 .nvBan .nvsm{display:block} body.nv-v2 .nvBan .nvS{display:none}
+.nvBan .nvT{padding-bottom:9px}

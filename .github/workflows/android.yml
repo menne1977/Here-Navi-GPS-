@@ -28,13 +28,14 @@ jobs:
 
       - name: Eigene App-ID (damit sie neben den anderen Apps installiert bleibt)
         run: |
-          sed -i 's/applicationId "[^"]*"/applicationId "de.menne.herenavi"/' android/app/build.gradle
+          sed -i 's/applicationId "[^"]*"/applicationId "de.menne.herenavi.pfeile"/' android/app/build.gradle
           grep -n "applicationId\|namespace" android/app/build.gradle
 
       - name: Berechtigungen eintragen (Standort, Internet, Mikrofon)
         run: |
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<queries><intent><action android:name="android.speech.RecognitionService" /></intent><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#<service android:name=".WegoListener" android:exported="true" android:label="Here Navi Pfeile" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>\n    </application>#' android/app/src/main/AndroidManifest.xml
           sed -i 's#</application>#<service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="microphone" />\n    </application>#' android/app/src/main/AndroidManifest.xml
 
       - name: Manifest zur Kontrolle ausgeben
@@ -73,5 +74,5 @@ jobs:
       - name: APK hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: here-navi-gps-debug-apk
+          name: here-navi-pfeile-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

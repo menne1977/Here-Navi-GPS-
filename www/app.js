@@ -475,7 +475,7 @@
   const wxText = (c) => c == null ? '–' : c === 0 ? 'Klar' : c <= 2 ? 'Heiter' : c === 3 ? 'Bewölkt' : c <= 48 ? 'Nebel' : c <= 57 ? 'Niesel' : c <= 67 ? 'Regen' : c <= 77 ? 'Schnee' : c <= 82 ? 'Schauer' : c <= 86 ? 'Schneeschauer' : 'Gewitter';
   try { if (navigator.getBattery) navigator.getBattery().then((b) => { const u = () => { R.batt = Math.round(b.level * 100); }; u(); b.addEventListener('levelchange', u); }); } catch (e) { /* egal */ }
   function designApi() {
-    return { get: getVal, state: R.state, limit: R.limit, limitKmh: limitKmh(), fu: fu(), road: R.road, next: S.preview ? R.next : null, limitObj: R.limit, signHTML };
+    return { get: getVal, state: R.state, limit: R.limit, limitKmh: limitKmh(), fu: fu(), road: R.road, next: S.preview ? R.next : null, limitObj: R.limit, signHTML, wego: R.wego };
   }
   const wantDesign = () => (isSplit() && S.dSplit) ? S.dSplit : (isLand() ? S.dLand : S.dPort);
   async function applyDesign() {
@@ -623,7 +623,9 @@
   function showHere() {
     if ($('.herebox')) return;
     const o = document.createElement('div'); o.className = 'guide herebox';
-    o.innerHTML = '<div class="gbox"><h3>HERE WeGo</h3><input type="text" id="hereQ" placeholder="Ziel, z. B. Köln Hauptbahnhof" style="width:100%;max-width:none"><button class="act pri" data-h="find">Ziel suchen</button><div id="hereList"></div><button class="act" data-h="open">HERE WeGo öffnen</button><button class="act" data-h="split">Neben dem Tacho öffnen</button><button class="act" data-h="x">Schließen</button></div>';
+    o.innerHTML = '<div class="gbox"><h3>HERE WeGo</h3><input type="text" id="hereQ" placeholder="Ziel, z. B. Köln Hauptbahnhof" style="width:100%;max-width:none"><button class="act pri" data-h="find">Ziel suchen</button><div id="hereList"></div><button class="act" data-h="open">HERE WeGo öffnen</button><button class="act" data-h="split">Neben dem Tacho öffnen</button><button class="act" data-h="wego">Pfeile von HERE WeGo erlauben</button><div class="info" id="wegoInfo"></div><button class="act" data-h="x">Schließen</button></div>';
+    const rw = R.wegoRaw || {};
+    o.querySelector('#wegoInfo').textContent = 'Zugriff: ' + (rw.access ? 'an' : 'aus') + (rw.active ? ' · Meldung: ' + rw.title + ' | ' + rw.text : ' · keine WeGo-Meldung');
     let hits = [];
     const search = async () => {
       const q = o.querySelector('#hereQ').value.trim(), box = o.querySelector('#hereList'); if (!q) return;
@@ -640,10 +642,25 @@
       if (h === 'find') search();
       if (h === 'open') { openHere(); o.remove(); }
       if (h === 'split') { o.remove(); run({ act: 'split', name: 'navi' }); }
+      if (h === 'wego') { if (AppCtl && AppCtl.wegoAccess) AppCtl.wegoAccess(); else toast('Nur in der APK'); o.remove(); }
       if (h === 'x') o.remove();
     };
     document.body.appendChild(o);
   }
+  // Pfeil und Entfernung aus der HERE-WeGo-Benachrichtigung; ohne eigenes Navi-Feld im Design als Leiste oben
+  function paintWego() {
+    let b = $('#wegobar');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'wegobar';
+      b.style.cssText = 'position:fixed;left:8px;right:96px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:15;display:none;align-items:center;gap:14px;padding:8px 14px;border-radius:14px;background:#0b1626f2;color:#fff;border:1px solid #2f5d8f';
+      b.onclick = () => openHere(); document.body.appendChild(b);
+    }
+    const w = R.wego, inDesign = !!(cur && cur.d.els.some((e) => e.t === 'navi'));
+    if (!w || inDesign) { b.style.display = 'none'; return; }
+    b.style.display = 'flex';
+    b.innerHTML = (w.icon ? '<img alt="" src="data:image/png;base64,' + w.icon + '" style="width:64px;height:64px">' : '<span style="font-size:44px">🧭</span>') + '<span style="min-width:0"><b style="font-size:30px;display:block">' + Design.esc(w.text) + '</b><span style="font-size:17px">' + Design.esc(w.title) + '</span></span>';
+  }
+  if (AppCtl && AppCtl.wego) setInterval(() => AppCtl.wego().then((r) => { R.wegoRaw = r; R.wego = r.active ? r : null; paintWego(); }).catch(() => {}), 1000);
   function navigateTo(o) { return o.query ? hereTo(o.query).then((t) => { if (t) say(t); }) : openHere(o); }
   $('#bNav').onclick = showHere;
   const placesApi = { navigate: navigateTo, toast, refresh: (force) => Places.ensure(R.lat != null ? { lat: R.lat, lon: R.lon, heading: R.approx ? null : headingNow() } : (S.lp ? { lat: S.lp.lat, lon: S.lp.lon, heading: null } : null), S.fuelKm, !!force) };

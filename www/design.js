@@ -286,6 +286,16 @@
           case 'road': { const t = api.road ? (api.road.name || api.road.ref || '') : ''; if (o.last !== t) { o.inner.textContent = t; o.last = t; } break; }
           case 'sign': api.signHTML(api.limitObj, n.querySelector('.sign')); break;
           case 'navi': {
+            const w = api.wego;
+            if (w) {
+              const k = 'w|' + w.title + '|' + w.text + '|' + w.icon.length + w.icon.slice(-24);
+              if (o.last !== k) {
+                o.last = k; const q = n.querySelector('.dz-navi'); q.className = 'dz-navi dz-navi-' + (e.lay || 'quer') + (e.box ? ' dz-navi-box' : '');
+                const im = w.icon ? '<img alt="" src="data:image/png;base64,' + w.icon + '" style="width:100%;height:100%;object-fit:contain">' : '🧭';
+                q.innerHTML = e.lay === 'pfeil' ? '<i>' + im + '</i>' : '<i>' + im + '</i><span><b>' + esc(w.text) + '</b><small>' + esc(w.title) + '</small></span>';
+              }
+              break;
+            }
             if (o.last !== 'here') { o.last = 'here'; const q = n.querySelector('.dz-navi'); q.className = 'dz-navi dz-navi-' + (e.lay || 'quer') + ' dz-navi-idle' + (e.box ? ' dz-navi-box' : ''); q.innerHTML = '<i><span class="dz-ni">🧭</span></i><span><b>HERE WeGo</b><small>Tippen zum Öffnen</small></span>'; }
             break;
           }

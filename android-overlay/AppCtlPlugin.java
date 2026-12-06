@@ -164,6 +164,25 @@ public class AppCtlPlugin extends Plugin {
         } catch (Exception e) { call.reject("Start fehlgeschlagen: " + e.getMessage()); }
     }
 
+    /** Stand der HERE-WeGo-Benachrichtigung und ob der Zugriff erlaubt ist. */
+    @PluginMethod
+    public void wego(PluginCall call) {
+        String l = android.provider.Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        JSObject o = new JSObject();
+        o.put("access", l != null && l.contains(getContext().getPackageName() + "/"));
+        o.put("active", WegoListener.active);
+        o.put("title", WegoListener.title);
+        o.put("text", WegoListener.text);
+        o.put("icon", WegoListener.icon);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void wegoAccess(PluginCall call) {
+        startNew(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+        call.resolve();
+    }
+
     @PluginMethod
     public void openUrl(PluginCall call) {
         try {

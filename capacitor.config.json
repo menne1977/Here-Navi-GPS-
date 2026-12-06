@@ -1,6 +1,6 @@
 {
   "appId": "de.menne.gps",
-  "appName": "Here Navi GPS",
+  "appName": "Here Navi Pfeile",
   "webDir": "www",
   "plugins": {
     "CapacitorHttp": {

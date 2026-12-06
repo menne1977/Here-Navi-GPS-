@@ -511,16 +511,18 @@
   // ---- Abbiege-Grafik (SVG). style: klassisch | schlank | kontur | zeichen ----
   const ANG = { straight: 0, depart: 0, merge: 0, slight_right: 40, right: 90, sharp_right: 135, slight_left: -40, left: -90, sharp_left: -135, ramp: 35 };
   function icon(st, o) {
-    o = o || {}; const k = (st && st.kind) || 'straight', col = o.col || '#ffffff', bg = o.bg || '#0b1626', sty = o.style || 'klassisch';
+    o = o || {}; const k = (st && st.kind) || 'straight', d0 = st && st.dNext, hot = o.style === 'aktiv' && o.anim !== false && d0 != null, col = hot && d0 < 60 ? '#ff7a1a' : hot && d0 < 200 ? '#ffd23f' : o.col || '#ffffff', bg = o.bg || '#0b1626', sty = o.style || 'klassisch';
     if (sty === 'zeichen') return `<span class="nvemo" style="color:${col}">${ARROW[k] || '⬆'}${k === 'roundabout' && st.exit ? '<sup>' + st.exit + '</sup>' : ''}</span>`;
-    const w = sty === 'schlank' ? 8 : 14, f = (n) => n.toFixed(1);
-    const lay = (el) => sty === 'kontur' ? el(col, w + 7) + el(bg, Math.max(3, w - 5)) : sty === 'klassisch' ? el('rgba(0,0,0,.55)', w + 6) + el(col, w) : el(col, w);
+    const w = sty === 'schlank' ? 8 : sty === 'aktiv' ? 17 : 14, f = (n) => n.toFixed(1);
+    const lay = (el) => sty === 'kontur' ? el(col, w + 7) + el(bg, Math.max(3, w - 5)) : sty === 'klassisch' || sty === 'aktiv' ? el('rgba(0,0,0,.55)', w + 6) + el(col, w) : el(col, w);
     const line = (d) => lay((c, sw) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`);
     const head = (x, y, dx, dy, s) => { const nx = -dy, ny = dx, pts = [[x + dx * s * 0.95, y + dy * s * 0.95], [x + nx * s * 0.75, y + ny * s * 0.75], [x - nx * s * 0.75, y - ny * s * 0.75]].map((p) => f(p[0]) + ',' + f(p[1])).join(' ');
-      return sty === 'kontur' ? `<polygon points="${pts}" fill="${bg}" stroke="${col}" stroke-width="6" stroke-linejoin="round"/>` : (sty === 'klassisch' ? `<polygon points="${pts}" fill="rgba(0,0,0,.55)" stroke="rgba(0,0,0,.55)" stroke-width="6" stroke-linejoin="round"/>` : '') + `<polygon points="${pts}" fill="${col}" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`; };
+      return sty === 'kontur' ? `<polygon points="${pts}" fill="${bg}" stroke="${col}" stroke-width="6" stroke-linejoin="round"/>` : (sty === 'klassisch' || sty === 'aktiv' ? `<polygon points="${pts}" fill="rgba(0,0,0,.55)" stroke="rgba(0,0,0,.55)" stroke-width="6" stroke-linejoin="round"/>` : '') + `<polygon points="${pts}" fill="${col}" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`; };
     const hs = sty === 'schlank' ? 15 : 19;
     let g = '', path = '';
-    const run = () => { if (!path || o.anim === false) return ''; const t = (Date.now() % 1800) / 1000; return `<circle class="nvrun" r="5" fill="#fff" stroke="#000" stroke-width="2"><animateMotion dur="1.8s" begin="-${t.toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`; };
+    const flow = () => { const dur = d0 != null && d0 < 60 ? 0.45 : d0 != null && d0 < 200 ? 0.8 : 1.3, t = (Date.now() / 1000) % dur;
+      return `<path class="nvflow" d="${path}" fill="none" stroke="#0b1626" stroke-width="${w * 0.42}" stroke-dasharray="3 15" stroke-linecap="round" stroke-linejoin="round"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="${dur}s" begin="-${t.toFixed(2)}s" repeatCount="indefinite"/></path>`; };
+    const run = () => { if (!path || o.anim === false) return ''; if (sty === 'aktiv') return flow(); const t = (Date.now() % 1800) / 1000; return `<circle class="nvrun" r="5" fill="#fff" stroke="#000" stroke-width="2"><animateMotion dur="1.8s" begin="-${t.toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`; };
     if (k === 'arrive') {
       g = line('M36 90 L36 14') + lay((c, sw) => `<path d="M38 16 L78 28 L38 42 Z" fill="${c}" stroke="${c}" stroke-width="${Math.min(sw, 6)}" stroke-linejoin="round"/>`) + `<circle cx="36" cy="90" r="6" fill="${col}"/>`;
     } else if (k === 'uturn') {

@@ -435,3 +435,10 @@ body.nv-v1 .nvBan .nvS,body.nv-v1 .nvBan .nvN{display:none}
 body.nv-v2 .nvBan .nvI,body.nv-v2 .nvBan .nvsm{width:min(24vw,22vh);height:min(24vw,22vh);flex:none}
 body.nv-v2 .nvBan .nvsm{display:block} body.nv-v2 .nvBan .nvS{display:none}
 .nvBan .nvT{padding-bottom:9px}
+
+.dz-navi .nvcount{display:flex;gap:2px;width:100%;height:.16em;min-height:4px;margin:.08em 0;text-decoration:none}
+.dz-navi .nvcount q{flex:1;background:#ffffff26;border-radius:2px;quotes:none}
+.dz-navi .nvcount q.on{background:#3ddc97} .dz-navi .nvcount.near q.on{background:#ffd23f} .dz-navi .nvcount.now q.on{background:#ff7a1a}
+.dz-navi-akt.dz-navi-hoch i{max-height:none;width:100%}
+.dz-navi-akt.dz-navi-quer i{height:auto;width:48%;max-height:100%} .dz-navi-akt.dz-navi-quer span{flex:1}
+.dz-navi-akt .nvico{max-height:100%}

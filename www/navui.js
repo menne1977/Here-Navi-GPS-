@@ -65,7 +65,7 @@
 
   // ---------- Anzeige: Pfeil-Stil, Farbe, Größe, Hintergrund, Ansage, Platz im Tacho ----------
   const LOOK = {
-    style: [['klassisch', 'Klassisch'], ['schlank', 'Schlank'], ['kontur', 'Umriss'], ['zeichen', 'Zeichen']],
+    style: [['klassisch', 'Klassisch'], ['schlank', 'Schlank'], ['kontur', 'Umriss'], ['zeichen', 'Zeichen'], ['aktiv', 'Aktiv (bewegt)']],
     col: [['blau', 'Blau'], ['weiss', 'Weiß'], ['gelb', 'Gelb'], ['gruen', 'Grün'], ['orange', 'Orange']],
     size: [['normal', 'Normal'], ['gross', 'Groß'], ['riesig', 'Sehr groß']],
     bg: [['dunkel', 'Dunkelblau'], ['schwarz', 'Schwarz'], ['hell', 'Hell']],

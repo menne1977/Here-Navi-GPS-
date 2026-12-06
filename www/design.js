@@ -298,11 +298,13 @@
             const th = (nv.then && lk.then !== 'aus' && e.then !== false) ? nv.then : null, fmD = (d) => (d >= 1000 ? (d / 1000).toFixed(d >= 10000 ? 0 : 1).replace('.', ',') + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m');
             const key = [nv.kind, nv.exit, nv.exitAng, nv.arms ? nv.arms.length : '', th && th.arms ? 'a' : '', dist, nv.street, colr, sty, e.lay, e.box, th ? th.kind + th.exit + fmD(th.d) : ''].join('|');
             if (o.last !== key) {
-              o.last = key; const ic = api.navIcon ? api.navIcon(nv, { style: sty, col: colr, bg: '#0b1626' }) : '';
-              n.querySelector('.dz-navi').className = 'dz-navi dz-navi-' + (e.lay || 'quer') + (e.box ? ' dz-navi-box' : '');
-              const tic = th && api.navIcon ? api.navIcon(th, { style: sty, col: colr, bg: '#0b1626' }) : '';
+              o.last = key; const ic = api.navIcon ? api.navIcon(nv, { style: sty, col: colr, bg: '#0b1626', anim: lk.anim !== 'aus' }) : '';
+              // Countdown-Blöcke: die letzten 300 m
+              const lit = Math.max(0, Math.min(10, Math.ceil(nv.dNext / 30))), cnt = sty === 'aktiv' ? '<s class="nvcount' + (nv.dNext < 60 ? ' now' : nv.dNext < 200 ? ' near' : '') + '">' + Array.from({ length: 10 }, (_, i) => '<q' + (i < lit ? ' class="on"' : '') + '></q>').join('') + '</s>' : '';
+              n.querySelector('.dz-navi').className = 'dz-navi dz-navi-' + (e.lay || 'quer') + (sty === 'aktiv' ? ' dz-navi-akt' : '') + (e.box ? ' dz-navi-box' : '');
+              const tic = th && api.navIcon ? api.navIcon(th, { style: sty, col: colr, bg: '#0b1626', anim: false }) : '';
               const thenH = th ? `<em class="nvthen">danach <u>${tic}</u> in ${fmD(th.d)}</em>` : '';
-              n.querySelector('.dz-navi').innerHTML = e.lay === 'pfeil' ? `<i>${ic}</i>${thenH}` : `<i>${ic}</i><span><b>${dist}</b><small>${esc(nv.street || '')}</small>${thenH}</span>`;
+              n.querySelector('.dz-navi').innerHTML = e.lay === 'pfeil' ? `<i>${ic}</i>${thenH}` : `<i>${ic}</i><span><b>${dist}</b>${cnt}<small>${esc(nv.street || '')}</small>${thenH}</span>`;
             }
             break;
           }

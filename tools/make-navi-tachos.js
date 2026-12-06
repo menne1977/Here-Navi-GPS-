@@ -116,3 +116,36 @@ const navi = (o) => el('navi', Object.assign({ lay: 'hoch', size: 10, color: '#f
   ['hoehe', 'km', 'zeit'].forEach((g, i) => tile(d, { g, x: 48 + i * 17.7, y: 62, w: 16.8, h: 34, fill: '#0c1626', line: '#2b4a70', radius: 3, color: ['#ffd23f', '#3ddc97', '#ffffff'][i], vs: 8.2, ls: 2.4 }));
   out(d);
 })();
+
+// 5/6) Navi Pilot: Navi ist die Hauptsache, ein Tempo, wenige Kacheln (hoch und quer)
+const pilotNavi = (o) => navi(Object.assign({ style: 'aktiv', color: '#38bdf8' }, o));
+const panel = (x, y, w, h, line) => el('rect', { x, y, w, h, color: '#0c1626', radius: 3, border: 0.4, borderColor: line || '#27406a' });
+(() => {
+  const d = D.blank('Navi Pilot Hoch'); d.aspect = 0.52; d.orient = 'port'; d.bg.color = '#05080e';
+  d.els.push(
+    panel(2, 7, 96, 50, '#2f8bff'),
+    pilotNavi({ x: 4, y: 8, w: 92, h: 48, size: 8, lay: 'hoch' }),
+    panel(2, 58.5, 62, 23),
+    el('value', { id: 'ph', x: 3, y: 60, w: 60, h: 16, src: 'speed', size: 16, color: '#ffffff', font: 'condensed', weight: 900, stc: true, cyc: G.tempo }),
+    el('text', { x: 3, y: 76.5, w: 60, h: 4, text: 'km/h', size: 2.2, color: '#8fa4be', weight: 700, lab: 'ph' }),
+    panel(66, 58.5, 32, 23),
+    el('sign', { x: 70, y: 61, w: 24, h: 12 }),
+    el('road', { x: 67, y: 74, w: 30, h: 6, size: 1.9, color: '#e8eef6', align: 'c' })
+  );
+  ['rest', 'hoehe', 'zeit'].forEach((g, i) => tile(d, { g, x: 2 + i * 32.5, y: 83, w: 31, h: 15, fill: '#0c1626', line: '#27406a', radius: 8, color: ['#ffd23f', '#3ddc97', '#ffffff'][i], vs: 4, ls: 1.9 }));
+  out(d);
+})();
+(() => {
+  const d = D.blank('Navi Pilot Quer'); d.aspect = 2.1; d.bg.color = '#05080e';
+  d.els.push(
+    panel(1.2, 3, 63, 94, '#2f8bff'),
+    pilotNavi({ x: 2.5, y: 5, w: 60, h: 90, size: 15, lay: 'quer' }),
+    panel(66, 15, 32.8, 50),
+    el('value', { id: 'pq', x: 67, y: 16, w: 31, h: 40, src: 'speed', size: 28, color: '#ffffff', font: 'condensed', weight: 900, stc: true, cyc: G.tempo }),
+    el('text', { x: 67, y: 55, w: 18, h: 8, text: 'km/h', size: 5, color: '#8fa4be', weight: 700, lab: 'pq' }),
+    el('sign', { x: 90, y: 49, w: 7, h: 14 }),
+    el('road', { x: 66, y: 66, w: 33, h: 7, size: 4.5, color: '#e8eef6', align: 'c' })
+  );
+  ['rest', 'zeit'].forEach((g, i) => tile(d, { g, x: 66 + i * 16.7, y: 74, w: 16, h: 23, fill: '#0c1626', line: '#27406a', radius: 8, color: ['#ffd23f', '#ffffff'][i], vs: 8, ls: 3.5 }));
+  out(d);
+})();
